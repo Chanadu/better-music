@@ -49,7 +49,7 @@ func artistDocument(id, name, edited string) json.RawMessage {
 }
 
 func albumDocument(id, artist, title, edited string) json.RawMessage {
-	return json.RawMessage(fmt.Sprintf(`{"id":%q,"artist_id":%q,"title":%q,"cover_url":null,"spotify_id":null,"year":2024,"listened":true,"rating":8,"comment":"Keep these notes","listened_at":"2026-01-01T12:00:00.000Z","created_at":"2026-01-01T00:00:00.000Z","edited_at":%q,"_deleted":false}`, id, artist, title, edited))
+	return json.RawMessage(fmt.Sprintf(`{"id":%q,"artist_id":%q,"title":%q,"cover_url":null,"spotify_id":null,"year":2024,"listened":true,"rating":4,"comment":"Keep these notes","listened_at":"2026-01-01T12:00:00.000Z","created_at":"2026-01-01T00:00:00.000Z","edited_at":%q,"_deleted":false}`, id, artist, title, edited))
 }
 
 func changed(test *testing.T, raw json.RawMessage, fields map[string]any) json.RawMessage {
@@ -398,7 +398,7 @@ func TestTypedDocumentValidation(test *testing.T) {
 		}
 	}
 
-	for _, rating := range []int{0, 11} {
+	for _, rating := range []int{0, 6} {
 		if _, err := validateAlbumDocument(changed(test, album, map[string]any{"rating": rating})); err == nil {
 			test.Errorf("accepted invalid rating: %d", rating)
 		}

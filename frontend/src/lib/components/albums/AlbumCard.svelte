@@ -1,7 +1,4 @@
 <script lang="ts">
-	import { getContext } from 'svelte';
-	import { previewContext, type PreviewContext } from '$lib/components/preview/context';
-	const preview = getContext<PreviewContext | undefined>(previewContext);
 	import RecordSyncBadge from '$lib/components/common/RecordSyncBadge.svelte';
 	import { ratingColor } from '$lib/scripts/rating-colors';
 	import { page } from '$app/state';
@@ -50,7 +47,7 @@
 			</div>
 		{/if}
 
-		{#if preview?.newlyAdded ?? $newlyAdded.albumIds.has(album.id)}
+		{#if $newlyAdded.albumIds.has(album.id)}
 			<span
 				class="status status-success status-lg indicator-item indicator-start"
 				aria-label="Newly added"

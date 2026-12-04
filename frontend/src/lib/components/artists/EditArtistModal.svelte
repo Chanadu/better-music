@@ -1,9 +1,5 @@
 <script lang="ts">
 	import { isLibraryName } from '$lib/scripts/library-validation';
-	import { getContext } from 'svelte';
-	import { previewContext, type PreviewContext } from '$lib/components/preview/context';
-	const preview = getContext<PreviewContext | undefined>(previewContext);
-	const instanceId = $props.id();
 	import { online } from 'svelte/reactivity/window';
 	import ManualArtistForm from '$lib/components/create/ManualArtistForm.svelte';
 	import FormModalShell from '$lib/components/create/FormModalShell.svelte';
@@ -40,7 +36,7 @@
 			spotifyId.trim() !== (artist.spotify_id ?? ''),
 	);
 	$effect(() => {
-		if ((preview?.online ?? online.current) === false && tab === 'spotify') tab = 'details';
+		if (online.current === false && tab === 'spotify') tab = 'details';
 	});
 
 	let canSave = $derived(
@@ -134,7 +130,7 @@
 	<div role="tablist" class="tabs tabs-border">
 		<input
 			type="radio"
-			name={preview ? `edit_artist_modal_tabs-${instanceId}` : 'edit_artist_modal_tabs'}
+			name="edit_artist_modal_tabs"
 			role="tab"
 			class="tab hover-lift flex-1"
 			aria-label="Details"
@@ -156,11 +152,11 @@
 
 		<input
 			type="radio"
-			name={preview ? `edit_artist_modal_tabs-${instanceId}` : 'edit_artist_modal_tabs'}
+			name="edit_artist_modal_tabs"
 			role="tab"
 			class="tab hover-lift flex-1"
 			aria-label={artist.spotify_id ? 'Change Spotify' : 'Link Spotify'}
-			disabled={(preview?.online ?? online.current) === false}
+			disabled={online.current === false}
 			value="spotify"
 			bind:group={tab}
 		/>

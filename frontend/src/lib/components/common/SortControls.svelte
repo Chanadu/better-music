@@ -1,7 +1,4 @@
 <script lang="ts" generics="T extends string">
-	import { getContext } from 'svelte';
-	import { previewContext, type PreviewContext } from '$lib/components/preview/context';
-	const preview = getContext<PreviewContext | undefined>(previewContext);
 	import { appSettings } from '$lib/scripts/app-settings.svelte';
 
 	let {
@@ -21,12 +18,12 @@
 	} = $props();
 	function chooseSort(event: Event) {
 		sort = (event.currentTarget as HTMLInputElement).value as T;
-		if (!preview) (event.currentTarget as HTMLElement).closest('details')?.removeAttribute('open');
+		(event.currentTarget as HTMLElement).closest('details')?.removeAttribute('open');
 	}
 </script>
 
 <div class="join relative has-[details[open]]:z-20" class:w-full={fullWidth}>
-	{#if preview?.nativeDropdowns ?? appSettings.values.useNativeDropdowns}
+	{#if appSettings.values.useNativeDropdowns}
 		<select
 			style:background-image={'linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%)'}
 			style:background-position="calc(100% - 20px) 50%, calc(100% - 16px) 50%"
@@ -47,7 +44,7 @@
 			{/each}
 		</select>
 	{:else}
-		<details open={preview ? true : undefined} class="dropdown" class:flex-1={fullWidth} class:min-w-0={fullWidth}>
+		<details class="dropdown" class:flex-1={fullWidth} class:min-w-0={fullWidth}>
 			<summary
 				class="btn btn-secondary join-item hover-lift justify-between shadow-none"
 				style:width={fullWidth ? '100%' : `calc(${labelWidth} + 4rem)`}

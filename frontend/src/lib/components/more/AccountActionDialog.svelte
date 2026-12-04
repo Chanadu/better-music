@@ -1,7 +1,4 @@
 <script lang="ts">
-	import { getContext } from 'svelte';
-	import { previewContext, type PreviewContext } from '$lib/components/preview/context';
-	const preview = getContext<PreviewContext | undefined>(previewContext);
 	import { online } from 'svelte/reactivity/window';
 	import ModalShell from '$lib/components/common/ModalShell.svelte';
 	import PasswordField from '$lib/components/auth/PasswordField.svelte';
@@ -12,7 +9,7 @@
 	type Action = 'email' | 'password' | 'delete';
 
 	let dialog = $state<HTMLDialogElement>();
-	let action = $state<Action>(preview?.accountAction ?? 'email');
+	let action = $state<Action>('email');
 	let currentEmail = $state('');
 	let email = $state('');
 	let currentPassword = $state('');
@@ -28,7 +25,7 @@
 		: Boolean(currentPassword),
 	);
 
-	let canSubmit = $derived(!busy && valid && (preview?.online ?? online.current) === true);
+	let canSubmit = $derived(!busy && valid && online.current === true);
 
 	export function open(nextAction: Action, accountEmail = '') {
 		if (online.current !== true) return;

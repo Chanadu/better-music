@@ -1,9 +1,5 @@
 <script lang="ts">
 	import { isLibraryName } from '$lib/scripts/library-validation';
-	import { getContext } from 'svelte';
-	import { previewContext, type PreviewContext } from '$lib/components/preview/context';
-	const preview = getContext<PreviewContext | undefined>(previewContext);
-	const instanceId = $props.id();
 	import { online } from 'svelte/reactivity/window';
 	import SpotifyIcon from '$lib/components/icons/SpotifyIcon.svelte';
 	import ListenedFields from '$lib/components/create/ListenedFields.svelte';
@@ -62,7 +58,7 @@
 			(listened && listenedAt !== dateInputValue(album.listened_at)),
 	);
 	$effect(() => {
-		if ((preview?.online ?? online.current) === false && tab === 'spotify') tab = 'details';
+		if (online.current === false && tab === 'spotify') tab = 'details';
 	});
 
 	let canSave = $derived(
@@ -182,7 +178,7 @@
 	<div role="tablist" class="tabs tabs-border">
 		<input
 			type="radio"
-			name={preview ? `edit_album_modal_tabs-${instanceId}` : 'edit_album_modal_tabs'}
+			name="edit_album_modal_tabs"
 			role="tab"
 			class="tab hover-lift flex-1"
 			aria-label="Details"
@@ -206,7 +202,7 @@
 				<button
 					type="button"
 					class="btn btn-soft hover-lift mt-4 w-full"
-					disabled={refreshing || (preview?.online ?? online.current) === false}
+					disabled={refreshing || online.current === false}
 					onclick={refreshFromSpotify}
 				>
 					<SpotifyIcon class="size-5" />
@@ -222,11 +218,11 @@
 
 		<input
 			type="radio"
-			name={preview ? `edit_album_modal_tabs-${instanceId}` : 'edit_album_modal_tabs'}
+			name="edit_album_modal_tabs"
 			role="tab"
 			class="tab hover-lift flex-1"
 			aria-label={album.spotify_id ? 'Change Spotify' : 'Link Spotify'}
-			disabled={(preview?.online ?? online.current) === false}
+			disabled={online.current === false}
 			value="spotify"
 			bind:group={tab}
 		/>

@@ -128,8 +128,8 @@ func validateAlbumDocument(raw []byte) (*models.Album, error) {
 		return nil, errors.New("year, rating, comment, and listened_at must be supplied, using null for empty values")
 	}
 
-	if rating := album.Rating.Value; rating != nil && (*rating < 1 || *rating > 10) {
-		return nil, errors.New("rating must be between 1 and 10")
+	if rating := album.Rating.Value; rating != nil && (*rating < 1 || *rating > 5) {
+		return nil, errors.New("rating must be between 1 and 5")
 	}
 
 	if date := album.ListenedAt.Value; date != nil && *date != "" && !validSyncDate(*date) {

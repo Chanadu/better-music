@@ -1,8 +1,6 @@
 <script lang="ts">
 	import RecordSyncBadge from '$lib/components/common/RecordSyncBadge.svelte';
-	import { getContext, onMount } from 'svelte';
-	import { previewContext, type PreviewContext } from '$lib/components/preview/context';
-	const preview = getContext<PreviewContext | undefined>(previewContext);
+	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import EditAlbumModal from '$lib/components/albums/EditAlbumModal.svelte';
 	import MediaThumbnail from '$lib/components/common/MediaThumbnail.svelte';
@@ -19,15 +17,14 @@
 	import type { EntityId } from '$lib/scripts/types';
 	import { persistentStorage } from '$lib/scripts/storage';
 
-	let library = $derived(preview?.library ?? $database);
 	let selectedId = $state<EntityId>();
 	let selectionLoaded = $state(false);
 	let storageKey = '';
 	let editModal = $state<EditAlbumModal>();
 	let error = $state('');
-	let unlistened = $derived(library?.albums.filter((album) => !album.listened) ?? []);
+	let unlistened = $derived($database?.albums.filter((album) => !album.listened) ?? []);
 	let album = $derived(unlistened.find((item) => item.id === selectedId));
-	let artist = $derived(library?.artists.find((item) => item.id === album?.artist_id));
+	let artist = $derived($database?.artists.find((item) => item.id === album?.artist_id));
 
 	function shuffle() {
 		const alternatives = unlistened.filter((item) => item.id !== selectedId);
@@ -35,13 +32,13 @@
 	}
 
 	$effect(() => {
-		if (!selectionLoaded || !library) return;
+		if (!selectionLoaded || !$database) return;
 		if (unlistened.length && !album) shuffle();
 		else if (!unlistened.length) selectedId = undefined;
 	});
 
 	$effect(() => {
-		if (preview || !selectionLoaded || !library || !storageKey) return;
+		if (!selectionLoaded || !$database || !storageKey) return;
 		if (selectedId !== undefined) persistentStorage.set(storageKey, String(selectedId));
 		else persistentStorage.remove(storageKey);
 	});
@@ -56,11 +53,6 @@
 	}
 
 	onMount(() => {
-		if (preview) {
-			selectedId = unlistened[0]?.id;
-			selectionLoaded = true;
-			return;
-		}
 		const userId = getCurrentUserId();
 		if (userId !== null) {
 			storageKey = `bettermusic:next-album:${userId}`;
@@ -121,7 +113,7 @@
 
 			<button class="btn btn-soft hover-lift mt-4" onclick={load}> Try again </button>
 		</div>
-	{:else if !library}
+	{:else if !$database}
 		<div class="flex min-h-64 items-center justify-center" role="status">
 			<span class="loading text-base-content" aria-label="Loading your next album"> </span>
 		</div>
@@ -136,7 +128,7 @@
 	{/if}
 </section>
 
-{#if !preview && album && artist}
+{#if album && artist}
 	<EditAlbumModal
 		bind:this={editModal}
 		{album}

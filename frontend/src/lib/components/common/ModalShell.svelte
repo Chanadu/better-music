@@ -1,7 +1,5 @@
 <script lang="ts">
-	import { getContext, type Snippet } from 'svelte';
-	import { previewContext, type PreviewContext } from '$lib/components/preview/context';
-	const preview = getContext<PreviewContext | undefined>(previewContext);
+	import type { Snippet } from 'svelte';
 
 	let {
 		dialog = $bindable(),
@@ -20,21 +18,11 @@
 	} = $props();
 </script>
 
-{#snippet box()}
+<dialog class="modal" bind:this={dialog} {onclose} {oncancel}>
 	<div class={`modal-box max-h-[calc(100dvh-2rem)] ${className}`}>
 		{@render children()}
 	</div>
-{/snippet}
-
-{#if preview?.inlineDialogs}
-	<div class="preview-inline-dialog">
-		{@render box()}
-	</div>
-{:else}
-	<dialog class="modal" bind:this={dialog} {onclose} {oncancel}>
-		{@render box()}
-		<form method="dialog" class="modal-backdrop">
-			<button disabled={backdropDisabled}> close </button>
-		</form>
-	</dialog>
-{/if}
+	<form method="dialog" class="modal-backdrop">
+		<button disabled={backdropDisabled}> close </button>
+	</form>
+</dialog>

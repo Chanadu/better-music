@@ -1,6 +1,6 @@
 <script lang="ts">
 	import '../../app.css';
-	import { beforeNavigate, preloadCode } from '$app/navigation';
+	import { preloadCode } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount, tick } from 'svelte';
 	import { registerSW } from 'virtual:pwa-register';
@@ -24,8 +24,6 @@
 
 	let { children } = $props();
 	let ready = $state(false);
-	const isPreviewPath = (path: string) => path === '/preview';
-	let previewPage = $derived(isPreviewPath(page.url.pathname));
 	let authPage = $derived(
 		page.url.pathname === '/login' ||
 			page.url.pathname === '/create-account' ||
@@ -34,7 +32,7 @@
 	);
 
 	async function preloadLibraryPages() {
-		if (!navigator.onLine || authPage || previewPage) return;
+		if (!navigator.onLine || authPage) return;
 
 		const results = await Promise.allSettled(
 			['/', '/artists', '/albums', '/artist', '/album', '/listen', '/more'].map((path) => preloadCode(path)),
@@ -44,26 +42,17 @@
 		}
 	}
 
-	// The preview has no session initialization. Remount the layout when crossing
-	// its boundary so normal library routes always run their authentication flow.
-	beforeNavigate(({ to, cancel }) => {
-		if (to && previewPage !== isPreviewPath(to.url.pathname)) {
-			cancel();
-			location.assign(to.url.href);
-		}
-	});
-
 	onMount(() => {
 		if (import.meta.env.MODE !== 'wails') registerSW();
 		const unsubscribeSession = subscribeSessionChanges(() => {
-			if (!authPage && !previewPage) location.assign(hasStoredSession() ? '/' : '/login');
+			if (!authPage) location.assign(hasStoredSession() ? '/' : '/login');
 		});
 
 		appSettings.load();
 		void preloadLibraryPages();
 
 		const focus = () => {
-			if (ready && !authPage && !previewPage && hasStoredSession()) void refreshDatabaseSafely();
+			if (ready && !authPage && hasStoredSession()) void refreshDatabaseSafely();
 		};
 		const visibility = () => {
 			if (document.visibilityState === 'visible') focus();
@@ -74,8 +63,8 @@
 		};
 
 		void (async () => {
-			if (!previewPage) initializeAuthentication();
-			if (authPage || previewPage) {
+			initializeAuthentication();
+			if (authPage) {
 				ready = true;
 				return;
 			}
@@ -120,7 +109,7 @@
 </svelte:head>
 
 {#if ready}
-	{#if authPage || previewPage}
+	{#if authPage}
 		{@render children()}
 	{:else}
 		<main

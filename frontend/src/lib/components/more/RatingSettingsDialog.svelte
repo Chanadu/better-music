@@ -1,13 +1,10 @@
 <script lang="ts">
-	import { getContext } from 'svelte';
-	import { previewContext, type PreviewContext } from '$lib/components/preview/context';
-	const preview = getContext<PreviewContext | undefined>(previewContext);
 	import ModalShell from '$lib/components/common/ModalShell.svelte';
 	import { appSettings, defaultRatingColors, defaultRatingLabels } from '$lib/scripts/app-settings.svelte';
 
 	let dialog = $state<HTMLDialogElement>();
-	let labels = $state<string[]>(preview ? [...appSettings.values.ratingLabels] : []);
-	let colors = $state<string[]>(preview ? [...appSettings.values.ratingColors] : []);
+	let labels = $state<string[]>([]);
+	let colors = $state<string[]>([]);
 
 	export function open() {
 		labels = [...appSettings.values.ratingLabels];

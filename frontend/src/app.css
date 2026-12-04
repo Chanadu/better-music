@@ -1,5 +1,16 @@
 @import 'tailwindcss';
 
+[data-theme='slate-glacier'] {
+	--bm-canvas: #20272e;
+	--bm-nav-active: #334553;
+	--bm-text: #f4f7fa;
+	--bm-text-muted: #b5c5d1;
+	--bm-action: #c3eaf4;
+	--bm-action-text: var(--bm-canvas);
+	--bm-accent: #86c5e3;
+	--bm-rating-filled: var(--bm-accent);
+}
+
 @plugin 'daisyui' {
 	themes: all;
 }

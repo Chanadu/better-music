@@ -24,7 +24,7 @@ func TestConnectAndMigrations(test *testing.T) {
 
 	var version int
 	var dirty bool
-	if err := database.QueryRow("SELECT version,dirty FROM schema_migrations").Scan(&version, &dirty); err != nil || version != 16 || dirty {
+	if err := database.QueryRow("SELECT version,dirty FROM schema_migrations").Scan(&version, &dirty); err != nil || version != 17 || dirty {
 		test.Fatalf("version=%d dirty=%v err=%v", version, dirty, err)
 	}
 

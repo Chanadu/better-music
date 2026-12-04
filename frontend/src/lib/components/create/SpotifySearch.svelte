@@ -1,7 +1,5 @@
 <script lang="ts">
-	import { getContext, onDestroy } from 'svelte';
-	import { previewContext, type PreviewContext } from '$lib/components/preview/context';
-	const preview = getContext<PreviewContext | undefined>(previewContext);
+	import { onDestroy } from 'svelte';
 	import SearchBar from '../common/SearchBar.svelte';
 	import FloatingField from '../common/FloatingField.svelte';
 	import SpotifySearchResult from './SpotifySearchResult.svelte';
@@ -37,11 +35,6 @@
 	onDestroy(() => clearTimeout(timer));
 
 	async function search() {
-		if (preview) {
-			rows = query.trim() ? [{ id: `preview-${type}`, name: query.trim(), meta: 'Preview result' }] : [];
-			message = rows.length ? '' : 'Start searching...';
-			return;
-		}
 		clearTimeout(timer);
 
 		const current = query.trim();
