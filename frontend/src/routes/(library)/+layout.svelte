@@ -5,7 +5,7 @@
 	import { onMount, tick } from 'svelte';
 	import { registerSW } from 'virtual:pwa-register';
 	import StorageErrorAlert from '$lib/components/common/StorageErrorAlert.svelte';
-	import BottomNav from '$lib/components/navigation/BottomNav.svelte';
+	import LibraryNavigation from '$lib/components/navigation/LibraryNavigation.svelte';
 	import { appSettings } from '$lib/scripts/app-settings.svelte';
 	import {
 		hasRemoteSession,
@@ -112,18 +112,35 @@
 	{#if authPage}
 		{@render children()}
 	{:else}
-		<main
-			class="px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-[calc(4rem+env(safe-area-inset-bottom))] sm:pb-[calc(6rem+env(safe-area-inset-bottom))]"
+		<div
+			data-ui-theme="slate-glacier"
+			class={[
+				'bg-base-300 min-h-dvh [html[data-theme=bettermusic]_&]:bg-(--bm-canvas)',
+				'[--library-bottom-spacing:calc(var(--library-dock-size)+env(safe-area-inset-bottom))] [--library-dock-size:3.75rem]',
+				'lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start lg:[--library-dock-size:0rem]',
+			]}
 		>
-			{#if $storageProblem}
-				<div class="my-4">
-					<StorageErrorAlert message={$storageProblem} onretry={retryLocalStorage} />
-				</div>
-			{/if}
+			<a
+				href="#library-content"
+				class="fixed top-[max(0.5rem,env(safe-area-inset-top))] left-[max(0.5rem,env(safe-area-inset-left))] z-31 rounded-md bg-(--bm-action) px-3 py-2 text-(--bm-action-text) not-focus:[clip-path:inset(50%)]"
+			>
+				Skip to content
+			</a>
+			<LibraryNavigation />
 
-			{@render children()}
-		</main>
+			<main
+				id="library-content"
+				tabindex="-1"
+				class="min-w-0 pt-[calc(0.5rem+env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(1rem+var(--library-bottom-spacing))] pl-[max(1rem,env(safe-area-inset-left))] lg:pr-[max(2rem,env(safe-area-inset-right))] lg:pl-8"
+			>
+				{#if $storageProblem}
+					<div class="my-4">
+						<StorageErrorAlert message={$storageProblem} onretry={retryLocalStorage} />
+					</div>
+				{/if}
 
-		<BottomNav />
+				{@render children()}
+			</main>
+		</div>
 	{/if}
 {/if}

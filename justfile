@@ -1,6 +1,13 @@
-# Start both development servers.
+# Start local authentication services, then both development servers.
+dev: auth
+    just _dev-servers
+
+# Start the existing local SuperTokens installation, if present.
+auth:
+    bash scripts/start-local-auth.sh
+
 [parallel]
-dev: backend frontend
+_dev-servers: backend frontend
 
 # Start the Go backend development server.
 backend:
@@ -8,7 +15,7 @@ backend:
 
 # Start the SvelteKit frontend development server.
 frontend:
-    cd frontend && npm run dev
+    cd frontend && npm run dev -- --host
 
 # Build the bundled Linux client.
 build-client:

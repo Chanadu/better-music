@@ -14,7 +14,7 @@
 
 <div
 	data-create-fab
-	class="pointer-events-none fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[999] flex justify-end px-4 sm:bottom-[calc(5.5rem+env(safe-area-inset-bottom))]"
+	class="pointer-events-none fixed inset-x-0 bottom-[calc(1rem+var(--library-bottom-spacing))] z-[999] flex justify-end px-4"
 	class:hidden={modalOpen}
 >
 	<button

@@ -1,6 +1,10 @@
 @import 'tailwindcss';
+@plugin 'flowbite/plugin';
+@source '../node_modules/flowbite-svelte/dist/bottom-navigation';
+@source '../node_modules/flowbite-svelte/dist/sidebar';
 
-[data-theme='slate-glacier'] {
+[data-theme='slate-glacier'],
+[data-ui-theme='slate-glacier'] {
 	--bm-canvas: #20272e;
 	--bm-nav-active: #334553;
 	--bm-text: #f4f7fa;
@@ -52,4 +56,8 @@
 
 @utility hover-lift {
 	@apply transition duration-200 ease-out hover:-translate-y-1 hover:scale-[1.02] hover:shadow-xl active:translate-y-0 active:scale-[0.98] active:shadow-sm active:duration-75 motion-reduce:transform-none;
+}
+
+@utility library-nav-focus {
+	@apply focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-(--bm-accent);
 }
