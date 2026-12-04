@@ -5,10 +5,13 @@
 
 <svelte:head><title>Home · Better Music</title></svelte:head>
 
-<div class="mx-auto flex w-full flex-col gap-8 py-4 sm:gap-10 sm:py-6 lg:w-4/5">
-	<NextAlbum />
-	<div class="flex flex-col gap-7 sm:gap-8">
+<div class="mx-auto max-w-6xl space-y-5 bg-(--bm-canvas) py-4 text-(--bm-text) lg:space-y-7 lg:py-6">
+	<div class="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-8">
+		<NextAlbum />
 		<RecentAlbums mode="listened" />
+	</div>
+
+	<div class="border-t border-(--bm-text)/15 pt-4 lg:pt-6">
 		<RecentAlbums mode="added" />
 	</div>
 </div>

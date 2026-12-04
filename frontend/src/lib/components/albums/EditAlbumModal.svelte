@@ -13,12 +13,14 @@
 		album,
 		artist,
 		dialog = $bindable(),
+		onclose,
 		onupdated,
 		onsave,
 	}: {
 		album: Album;
 		artist: Artist;
 		dialog?: HTMLDialogElement;
+		onclose?: () => void;
 		onupdated?: (album: Album) => void;
 		onsave: (payload: UpdateAlbumRequest) => Promise<Album>;
 	} = $props();
@@ -173,7 +175,10 @@
 	{saving}
 	{canSave}
 	onsave={save}
-	onclose={reset}
+	onclose={() => {
+		reset();
+		onclose?.();
+	}}
 >
 	<div role="tablist" class="tabs tabs-border">
 		<input

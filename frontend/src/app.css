@@ -1,17 +1,21 @@
 @import 'tailwindcss';
 @plugin 'flowbite/plugin';
 @source '../node_modules/flowbite-svelte/dist/bottom-navigation';
+@source '../node_modules/flowbite-svelte/dist/buttons';
+@source '../node_modules/flowbite-svelte/dist/spinner';
 @source '../node_modules/flowbite-svelte/dist/sidebar';
 
 [data-theme='slate-glacier'],
 [data-ui-theme='slate-glacier'] {
 	--bm-canvas: #20272e;
-	--bm-nav-active: #334553;
 	--bm-text: #f4f7fa;
 	--bm-text-muted: #b5c5d1;
-	--bm-action: #c3eaf4;
-	--bm-action-text: var(--bm-canvas);
+	--bm-primary: #c3eaf4;
+	--bm-primary-text: var(--bm-canvas);
+	--bm-secondary: #334553;
+	--bm-secondary-text: var(--bm-text);
 	--bm-accent: #86c5e3;
+	--bm-nav-active: var(--bm-secondary);
 	--bm-rating-filled: var(--bm-accent);
 }
 
@@ -54,10 +58,24 @@
 	--noise: 0;
 }
 
+@layer base {
+	:where(button, [role='button'], input:is([type='button'], [type='submit'], [type='reset'], [type='image'])) {
+		@apply cursor-pointer disabled:cursor-not-allowed aria-disabled:cursor-not-allowed;
+	}
+}
+
 @utility hover-lift {
 	@apply transition duration-200 ease-out hover:-translate-y-1 hover:scale-[1.02] hover:shadow-xl active:translate-y-0 active:scale-[0.98] active:shadow-sm active:duration-75 motion-reduce:transform-none;
 }
 
 @utility library-nav-focus {
 	@apply focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-(--bm-accent);
+}
+
+@utility library-primary-action {
+	@apply bg-(--bm-primary)! text-(--bm-primary-text)! hover:brightness-95;
+}
+
+@utility library-secondary-action {
+	@apply border-transparent! bg-(--bm-secondary)! text-(--bm-secondary-text)! hover:brightness-110;
 }

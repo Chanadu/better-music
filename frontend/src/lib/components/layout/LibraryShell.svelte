@@ -24,7 +24,7 @@
 >
 	<a
 		href="#library-content"
-		class="fixed top-[max(0.5rem,env(safe-area-inset-top))] left-[max(0.5rem,env(safe-area-inset-left))] z-31 rounded-md bg-(--bm-action) px-3 py-2 text-(--bm-action-text) not-focus:[clip-path:inset(50%)]"
+		class="fixed top-[max(0.5rem,env(safe-area-inset-top))] left-[max(0.5rem,env(safe-area-inset-left))] z-31 rounded-md bg-(--bm-primary) px-3 py-2 text-(--bm-primary-text) not-focus:[clip-path:inset(50%)]"
 	>
 		Skip to content
 	</a>

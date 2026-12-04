@@ -1,13 +1,14 @@
 <script lang="ts">
 	import RecordSyncBadge from '$lib/components/common/RecordSyncBadge.svelte';
+	import { Button, Spinner } from 'flowbite-svelte';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import EditAlbumModal from '$lib/components/albums/EditAlbumModal.svelte';
 	import MediaThumbnail from '$lib/components/common/MediaThumbnail.svelte';
 	import AlbumActions from '$lib/components/albums/AlbumActions.svelte';
 	import {
-		database,
 		albumsLibrary,
+		database,
 		getDatabaseData,
 		refreshDatabaseData,
 		parseEntityId,
@@ -18,9 +19,9 @@
 	import { persistentStorage } from '$lib/scripts/storage';
 
 	let selectedId = $state<EntityId>();
-	let selectionLoaded = $state(false);
-	let storageKey = '';
+	let storageKey = $state<string | null>();
 	let editModal = $state<EditAlbumModal>();
+	let editDialog = $state<HTMLDialogElement>();
 	let error = $state('');
 	let unlistened = $derived($database?.albums.filter((album) => !album.listened) ?? []);
 	let album = $derived(unlistened.find((item) => item.id === selectedId));
@@ -29,19 +30,26 @@
 	function shuffle() {
 		const alternatives = unlistened.filter((item) => item.id !== selectedId);
 		selectedId = alternatives[Math.floor(Math.random() * alternatives.length)]?.id;
+		if (storageKey && selectedId) persistentStorage.set(storageKey, selectedId);
 	}
 
-	$effect(() => {
-		if (!selectionLoaded || !$database) return;
-		if (unlistened.length && !album) shuffle();
-		else if (!unlistened.length) selectedId = undefined;
-	});
+	function syncSelection() {
+		if (storageKey === undefined || !$database || editDialog?.open) return;
 
-	$effect(() => {
-		if (!selectionLoaded || !$database || !storageKey) return;
-		if (selectedId !== undefined) persistentStorage.set(storageKey, String(selectedId));
-		else persistentStorage.remove(storageKey);
-	});
+		const savedId = storageKey ? parseEntityId(persistentStorage.get(storageKey)) : null;
+
+		if (savedId && unlistened.some((item) => item.id === savedId)) {
+			selectedId = savedId;
+		} else if (!unlistened.length) {
+			if (storageKey && selectedId === savedId) persistentStorage.remove(storageKey);
+
+			selectedId = undefined;
+		} else if (!album) {
+			shuffle();
+		}
+	}
+
+	$effect(syncSelection);
 
 	async function load() {
 		error = '';
@@ -54,85 +62,71 @@
 
 	onMount(() => {
 		const userId = getCurrentUserId();
-		if (userId !== null) {
-			storageKey = `bettermusic:next-album:${userId}`;
-			selectedId = parseEntityId(persistentStorage.get(storageKey)) ?? undefined;
-		}
-		selectionLoaded = true;
+		storageKey = userId ? `bettermusic:next-album:${userId}` : null;
 		void load();
 	});
 </script>
 
-<section aria-label="Recommended album">
+<svelte:window
+	onstorage={(event) => {
+		if (storageKey && event.key === storageKey) syncSelection();
+	}}
+/>
+
+<section aria-labelledby="next-up-heading">
+	<h2 id="next-up-heading" class="mb-4 text-2xl font-semibold">Next up</h2>
+
 	{#if album}
-		<div
-			class="grid items-center gap-4 sm:grid-cols-[minmax(0,0.75fr)_minmax(0,1fr)] sm:gap-6 lg:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] lg:gap-10"
-		>
+		<div class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 lg:gap-x-6">
 			<a
 				href={withReturnTo(`/album?id=${album.id}&artist_id=${album.artist_id}`, page.url)}
 				aria-label={`View ${album.title}`}
-				class="rounded-box hover-lift block"
+				class="row-span-2 w-[min(40vw,12rem)] self-center rounded-lg lg:row-span-1 lg:w-[clamp(11rem,17vw,16rem)]"
 			>
-				<MediaThumbnail
-					variant="card"
-					imageUrl={album.cover_url ?? ''}
-					label={album.title}
-					alt={`${album.title} album cover`}
-				/>
+				<MediaThumbnail variant="card" imageUrl={album.cover_url ?? ''} label={album.title} />
 			</a>
 
-			<div class="min-w-0">
-				<div aria-live="polite" aria-atomic="true">
-					<h1 class="text-xl leading-tight font-bold wrap-break-word sm:text-2xl">
-						{album.title}
-						<RecordSyncBadge entity="album" id={album.id} />
-					</h1>
-
-					<p class="text-base-content/75 mt-1.5 text-base">
-						{artist?.name ?? 'Unknown artist'}
-						<span class="text-base-content/50">
-							· {album.year ?? 'Year unknown'}
-						</span>
-					</p>
-				</div>
-
-				<AlbumActions
-					canShuffle={unlistened.length > 1}
-					canMarkListened={Boolean(artist)}
-					spotifyId={album.spotify_id ?? undefined}
-					onshuffle={shuffle}
-					onlistened={() => editModal?.markListened()}
-				/>
+			<div class="min-w-0 self-end lg:self-center" aria-live="polite" aria-atomic="true">
+				<h3 class="text-xl leading-tight font-semibold wrap-break-word min-[375px]:text-2xl lg:text-3xl">
+					{album.title}
+					<RecordSyncBadge entity="album" id={album.id} />
+				</h3>
+				<p class="mt-1 text-sm wrap-break-word text-(--bm-text-muted)">{artist?.name ?? 'Unknown artist'}</p>
+				{#if album.year}
+					<p class="mt-1 text-sm text-(--bm-text-muted)">{album.year}</p>
+				{/if}
 			</div>
+			<AlbumActions
+				canShuffle={unlistened.length > 1}
+				canMarkListened={Boolean(artist)}
+				spotifyId={album.spotify_id ?? undefined}
+				onshuffle={shuffle}
+				onlistened={() => editModal?.markListened()}
+			/>
 		</div>
 	{:else if error}
-		<div role="alert" class="py-10 text-center">
-			<p>
-				{error}
-			</p>
-
-			<button class="btn btn-soft hover-lift mt-4" onclick={load}> Try again </button>
+		<div class="space-y-3">
+			<p role="alert" class="text-sm text-(--bm-text-muted)">{error}</p>
+			<Button color="alternative" onclick={load}>Try again</Button>
 		</div>
 	{:else if !$database}
-		<div class="flex min-h-64 items-center justify-center" role="status">
-			<span class="loading text-base-content" aria-label="Loading your next album"> </span>
+		<div role="status" class="flex items-center gap-2 text-sm text-(--bm-text-muted)">
+			<Spinner size="4" />
+			Loading your next album…
 		</div>
 	{:else if !unlistened.length}
-		<div class="py-12 text-center">
-			<h3 class="text-xl font-semibold">Your queue is all caught up</h3>
-
-			<p class="text-base-content/60 mt-2">Add an album to find your next listen.</p>
-
-			<a href="/listen" class="btn btn-primary hover-lift mt-5"> Add an album </a>
-		</div>
+		<p class="mb-3 text-sm text-(--bm-text-muted)">Your queue is all caught up.</p>
+		<Button href="/listen" color="alternative">Open Listen</Button>
 	{/if}
 </section>
 
 {#if album && artist}
 	<EditAlbumModal
 		bind:this={editModal}
+		bind:dialog={editDialog}
 		{album}
 		{artist}
+		onclose={syncSelection}
 		onsave={(payload) => albumsLibrary.update(album.id, payload)}
 	/>
 {/if}
