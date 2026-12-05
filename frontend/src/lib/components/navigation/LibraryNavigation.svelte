@@ -1,13 +1,5 @@
 <script module lang="ts">
-	import { Disc3, Ellipsis, Headphones, House, UserRound } from '@lucide/svelte';
-
-	const destinations = [
-		{ href: '/', label: 'Home', icon: House },
-		{ href: '/albums', label: 'Albums', icon: Disc3 },
-		{ href: '/artists', label: 'Artists', icon: UserRound },
-		{ href: '/listen', label: 'Listen', icon: Headphones },
-		{ href: '/more', label: 'More', icon: Ellipsis },
-	];
+	import { destinations } from '$lib/scripts/library-navigation';
 
 	export type LibraryNavigationProps = {
 		destinations: readonly (typeof destinations)[number][];
@@ -18,22 +10,15 @@
 
 <script lang="ts">
 	import { page } from '$app/state';
-	import { getReturnHref } from '$lib/scripts/navigation';
+	import { getActiveHref } from '$lib/scripts/library-navigation';
+	import type { TabHref } from '$lib/scripts/library-navigation';
 	import LibraryDock from './LibraryDock.svelte';
 	import LibrarySidebar from './LibrarySidebar.svelte';
 
+	let { previewHref }: { previewHref?: TabHref } = $props();
 	let currentPath = $derived(page.url.pathname);
 	let activeHref = $derived(getActiveHref(page.url));
-
-	function getActiveHref(url: URL) {
-		if (url.pathname === '/artist') return '/artists';
-		if (url.pathname !== '/album') return url.pathname;
-
-		const previous = new URL(getReturnHref(url, '/albums'), url.origin).pathname;
-		if (previous === '/artist') return '/artists';
-		return destinations.some(({ href }) => href === previous) ? previous : '/albums';
-	}
 </script>
 
-<LibraryDock {destinations} {currentPath} {activeHref} />
+<LibraryDock {destinations} {currentPath} activeHref={previewHref ?? activeHref} />
 <LibrarySidebar {destinations} {currentPath} {activeHref} />

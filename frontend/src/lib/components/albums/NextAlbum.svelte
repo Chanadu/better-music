@@ -2,7 +2,6 @@
 	import RecordSyncBadge from '$lib/components/common/RecordSyncBadge.svelte';
 	import { Button, Spinner } from 'flowbite-svelte';
 	import { onMount } from 'svelte';
-	import { page } from '$app/state';
 	import EditAlbumModal from '$lib/components/albums/EditAlbumModal.svelte';
 	import MediaThumbnail from '$lib/components/common/MediaThumbnail.svelte';
 	import AlbumActions from '$lib/components/albums/AlbumActions.svelte';
@@ -13,12 +12,13 @@
 		refreshDatabaseData,
 		parseEntityId,
 	} from '$lib/scripts/database';
-	import { withReturnTo } from '$lib/scripts/navigation';
+	import { useReturnUrl, withReturnTo } from '$lib/scripts/navigation';
 	import { getCurrentUserId } from '$lib/scripts/auth';
 	import type { EntityId } from '$lib/scripts/types';
 	import { persistentStorage } from '$lib/scripts/storage';
 
 	let selectedId = $state<EntityId>();
+	const returnUrl = useReturnUrl();
 	let storageKey = $state<string | null>();
 	let editModal = $state<EditAlbumModal>();
 	let editDialog = $state<HTMLDialogElement>();
@@ -79,7 +79,7 @@
 	{#if album}
 		<div class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 lg:gap-x-6">
 			<a
-				href={withReturnTo(`/album?id=${album.id}&artist_id=${album.artist_id}`, page.url)}
+				href={withReturnTo(`/album?id=${album.id}&artist_id=${album.artist_id}`, returnUrl())}
 				aria-label={`View ${album.title}`}
 				class="row-span-2 w-[min(40vw,12rem)] self-center rounded-lg lg:row-span-1 lg:w-[clamp(11rem,17vw,16rem)]"
 			>

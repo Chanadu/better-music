@@ -38,6 +38,8 @@
 		<img
 			class="rounded-box bg-base-300 size-full object-cover"
 			src={shownUrl}
+			loading={variant === 'card' || variant === 'list' ? 'lazy' : 'eager'}
+			decoding="async"
 			{alt}
 			onerror={() => (failed = true)}
 		/>

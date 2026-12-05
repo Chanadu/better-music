@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { page } from '$app/state';
 	import { ChevronRight, Star } from '@lucide/svelte';
 	import MediaThumbnail from '$lib/components/common/MediaThumbnail.svelte';
 	import RecordSyncBadge from '$lib/components/common/RecordSyncBadge.svelte';
 	import { database } from '$lib/scripts/database';
-	import { withReturnTo } from '$lib/scripts/navigation';
+	import { useReturnUrl, withReturnTo } from '$lib/scripts/navigation';
 
 	let { mode }: { mode: 'listened' | 'added' } = $props();
+	const returnUrl = useReturnUrl();
 	let listened = $derived(mode === 'listened');
 	let title = $derived(listened ? 'Recently listened' : 'Recently added');
 	let headingId = $derived(`recently-${mode}-heading`);
@@ -54,7 +54,8 @@
 				<li
 					class={[
 						'min-w-0',
-						listened && index > 0 &&
+						listened &&
+							index > 0 &&
 							'relative before:pointer-events-none before:absolute before:inset-x-4 before:top-0 before:border-t before:border-(--bm-text)/15',
 						fillHistory && 'lg:flex-1',
 						listened && index >= 3 && 'hidden min-[1400px]:flex',
@@ -63,7 +64,7 @@
 					]}
 				>
 					<a
-						href={withReturnTo(`/album?id=${album.id}&artist_id=${album.artist_id}`, page.url)}
+						href={withReturnTo(`/album?id=${album.id}&artist_id=${album.artist_id}`, returnUrl())}
 						class={[
 							'hover:text-(--bm-accent)',
 							listened ? 'flex items-center gap-3 py-2' : 'block',
@@ -75,12 +76,19 @@
 							imageUrl={album.cover_url ?? ''}
 							label={album.title}
 						/>
-						<div class={['min-w-0', listened ? 'grid flex-1 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3' : 'mt-2']}>
+						<div
+							class={[
+								'min-w-0',
+								listened ? 'grid flex-1 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3' : 'mt-2',
+							]}
+						>
 							<p class="line-clamp-2 text-sm font-semibold wrap-break-word">
 								{album.title}
 								<RecordSyncBadge entity="album" id={album.id} />
 							</p>
-							<p class="col-start-1 row-start-2 line-clamp-2 text-xs wrap-break-word text-(--bm-text-muted)">
+							<p
+								class="col-start-1 row-start-2 line-clamp-2 text-xs wrap-break-word text-(--bm-text-muted)"
+							>
 								{artistNames.get(album.artist_id) ?? 'Unknown artist'}
 							</p>
 							{#if listened && album.rating != null && album.rating >= 1 && album.rating <= 5}
@@ -91,13 +99,18 @@
 											aria-hidden="true"
 											size={14}
 											fill="currentColor"
-											class={star <= album.rating ? 'text-(--bm-rating-filled)' : 'text-(--bm-text-muted)/35'}
+											class={star <= album.rating ?
+												'text-(--bm-rating-filled)'
+											:	'text-(--bm-text-muted)/35'}
 										/>
 									{/each}
 								</div>
 							{/if}
 							{#if listened && album.listened_at}
-								<time datetime={album.listened_at} class="col-start-2 row-start-2 text-right text-xs text-(--bm-text-muted)">
+								<time
+									datetime={album.listened_at}
+									class="col-start-2 row-start-2 text-right text-xs text-(--bm-text-muted)"
+								>
 									{displayDate(album.listened_at)}
 								</time>
 							{/if}

@@ -1,5 +1,9 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
+	import { page } from '$app/state';
+	import { tabIndex, type TabHref } from '$lib/scripts/library-navigation';
+	import LibraryPager from './LibraryPager.svelte';
 	import StorageErrorAlert from '$lib/components/common/StorageErrorAlert.svelte';
 	import LibraryNavigation from '$lib/components/navigation/LibraryNavigation.svelte';
 
@@ -12,6 +16,17 @@
 		storageError: string | null;
 		onStorageRetry: () => Promise<unknown>;
 	} = $props();
+	const desktop = new MediaQuery('(min-width: 64rem)');
+	let usePager = $derived(!desktop.current && tabIndex(page.url.pathname) >= 0);
+	let dockPreview = $state<TabHref>();
+	const positions: Partial<Record<TabHref, number>> = {};
+	let queries = $state<Record<TabHref, string>>({
+		'/': '',
+		'/albums': '',
+		'/artists': '',
+		'/listen': '',
+		'/more': '',
+	});
 </script>
 
 <div
@@ -28,12 +43,17 @@
 	>
 		Skip to content
 	</a>
-	<LibraryNavigation />
+	<LibraryNavigation previewHref={usePager ? dockPreview : undefined} />
 
 	<main
 		id="library-content"
 		tabindex="-1"
-		class="min-w-0 pt-[calc(0.5rem+env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(1rem+var(--library-bottom-spacing))] pl-[max(1rem,env(safe-area-inset-left))] lg:pr-[max(2rem,env(safe-area-inset-right))] lg:pl-8"
+		class={[
+			'min-w-0',
+			usePager ?
+				'flex h-[calc(100dvh-var(--library-bottom-spacing))] min-h-0 flex-col overflow-hidden'
+			:	'pt-[calc(0.5rem+env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(1rem+var(--library-bottom-spacing))] pl-[max(1rem,env(safe-area-inset-left))] lg:pr-[max(2rem,env(safe-area-inset-right))] lg:pl-8',
+		]}
 	>
 		{#if storageError}
 			<div class="my-4">
@@ -41,6 +61,10 @@
 			</div>
 		{/if}
 
-		{@render children()}
+		{#if usePager}
+			<LibraryPager {positions} bind:queries onpreview={(href) => (dockPreview = href)} />
+		{:else}
+			{@render children()}
+		{/if}
 	</main>
 </div>

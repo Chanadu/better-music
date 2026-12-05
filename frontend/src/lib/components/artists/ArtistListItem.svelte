@@ -1,9 +1,8 @@
 <script lang="ts">
 	import RecordSyncBadge from '$lib/components/common/RecordSyncBadge.svelte';
 	import { ratingColor } from '$lib/scripts/rating-colors';
-	import { page } from '$app/state';
 	import MediaThumbnail from '$lib/components/common/MediaThumbnail.svelte';
-	import { withReturnTo } from '$lib/scripts/navigation';
+	import { useReturnUrl, withReturnTo } from '$lib/scripts/navigation';
 	import { newlyAdded } from '$lib/scripts/newly-added';
 	import type { Artist } from '$lib/scripts/types';
 
@@ -14,6 +13,7 @@
 	}
 
 	let { artist, albumCount, averageRating }: Props = $props();
+	const returnUrl = useReturnUrl();
 
 	const dateFormatter = new Intl.DateTimeFormat(undefined, {
 		month: '2-digit',
@@ -33,7 +33,7 @@
 	{/if}
 
 	<a
-		href={withReturnTo(`/artist?id=${artist.id}`, page.url)}
+		href={withReturnTo(`/artist?id=${artist.id}`, returnUrl())}
 		class="list-row group-hover/artist-list-item:bg-base-300"
 		aria-label={`Open ${artist.name}`}
 	>

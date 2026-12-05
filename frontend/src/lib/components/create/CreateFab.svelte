@@ -1,13 +1,17 @@
 <script lang="ts">
 	import CreateAlbumModal from './CreateAlbumModal.svelte';
 	import CreateArtistModal from './CreateArtistModal.svelte';
+	import { tick } from 'svelte';
 
 	let { type }: { type: 'artist' | 'album' } = $props();
 	let dialog = $state<HTMLDialogElement>();
 	let modalOpen = $state(false);
+	let mounted = $state(false);
 
-	function openModal() {
+	async function openModal() {
+		mounted = true;
 		modalOpen = true;
+		await tick();
 		dialog?.showModal();
 	}
 </script>
@@ -27,8 +31,10 @@
 	</button>
 </div>
 
-{#if type === 'artist'}
-	<CreateArtistModal bind:dialog onclose={() => (modalOpen = false)} />
-{:else}
-	<CreateAlbumModal bind:dialog onclose={() => (modalOpen = false)} />
+{#if mounted}
+	{#if type === 'artist'}
+		<CreateArtistModal bind:dialog onclose={() => (modalOpen = false)} />
+	{:else}
+		<CreateAlbumModal bind:dialog onclose={() => (modalOpen = false)} />
+	{/if}
 {/if}

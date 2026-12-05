@@ -59,6 +59,11 @@
 }
 
 @layer base {
+	html:has([data-library-pager]),
+	body:has([data-library-pager]) {
+		@apply overscroll-x-none;
+	}
+
 	:where(button, [role='button'], input:is([type='button'], [type='submit'], [type='reset'], [type='image'])) {
 		@apply cursor-pointer disabled:cursor-not-allowed aria-disabled:cursor-not-allowed;
 	}
@@ -66,6 +71,15 @@
 
 @utility hover-lift {
 	@apply transition duration-200 ease-out hover:-translate-y-1 hover:scale-[1.02] hover:shadow-xl active:translate-y-0 active:scale-[0.98] active:shadow-sm active:duration-75 motion-reduce:transform-none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+	[data-library-pager] .hover-lift {
+		transition: none;
+		transform: none;
+		translate: none;
+		scale: none;
+	}
 }
 
 @utility library-nav-focus {

@@ -1,3 +1,13 @@
+import { page } from '$app/state';
+import { getContext } from 'svelte';
+
+export const tabReturnUrlContext = Symbol('library-tab-return-url');
+
+export function useReturnUrl() {
+	const tabUrl = getContext<URL | undefined>(tabReturnUrlContext);
+	return () => tabUrl ?? page.url;
+}
+
 export function withReturnTo(href: string, currentUrl: URL) {
 	const target = new URL(href, currentUrl.origin);
 	target.searchParams.set('from', `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`);

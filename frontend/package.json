@@ -20,6 +20,7 @@
 		"@lucide/svelte": "1.72.0",
 		"@tailwindcss/vite": "4.2.4",
 		"daisyui": "5.5.19",
+		"embla-carousel-svelte": "^8.6.0",
 		"flowbite": "4.0.2",
 		"flowbite-svelte": "1.33.1",
 		"rxdb": "17.6.0",

@@ -1,8 +1,7 @@
 <script lang="ts">
 	import RecordSyncBadge from '$lib/components/common/RecordSyncBadge.svelte';
 	import { ratingColor } from '$lib/scripts/rating-colors';
-	import { page } from '$app/state';
-	import { withReturnTo } from '$lib/scripts/navigation';
+	import { useReturnUrl, withReturnTo } from '$lib/scripts/navigation';
 	import { newlyAdded } from '$lib/scripts/newly-added';
 	import type { Album } from '$lib/scripts/types';
 	import MediaThumbnail from '../common/MediaThumbnail.svelte';
@@ -16,12 +15,13 @@
 	}
 
 	let { album, subtitle, showRating = false, compact = false }: Props = $props();
+	const returnUrl = useReturnUrl();
 </script>
 
 <a
 	class="rounded-box focus-visible:outline-base-content hover:bg-base-200 hover-lift block min-w-0 pb-1 focus-visible:outline-2 focus-visible:outline-offset-4"
 	class:self-start={compact}
-	href={withReturnTo(`/album?id=${album.id}&artist_id=${album.artist_id}`, page.url)}
+	href={withReturnTo(`/album?id=${album.id}&artist_id=${album.artist_id}`, returnUrl())}
 	aria-label={`View ${album.title}${showRating && typeof album.rating === 'number' ? `, rated ${album.rating} out of 10` : ''}`}
 >
 	<div class="indicator relative mb-3 block w-full">

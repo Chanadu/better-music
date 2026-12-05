@@ -4,8 +4,11 @@
 	import SearchBar from '../common/SearchBar.svelte';
 	import AlbumGrid from './AlbumGrid.svelte';
 	import CreateFab from '../create/CreateFab.svelte';
-	let { mode }: { mode: 'listened' | 'unlistened' } = $props();
-	let query = $state('');
+	let {
+		mode,
+		query = $bindable(''),
+		showCreate = true,
+	}: { mode: 'listened' | 'unlistened'; query?: string; showCreate?: boolean } = $props();
 
 	const options = [
 		{ label: 'Album', value: 'album' },
@@ -29,4 +32,4 @@
 
 <AlbumGrid {mode} {query} sort={sorting.sort} reversed={sorting.reversed} />
 
-<CreateFab type="album" />
+{#if showCreate}<CreateFab type="album" />{/if}

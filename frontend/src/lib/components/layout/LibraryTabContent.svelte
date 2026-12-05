@@ -1,0 +1,90 @@
+<script lang="ts">
+	import { page } from '$app/state';
+	import { setContext, tick, untrack } from 'svelte';
+	import { database } from '$lib/scripts/database';
+	import AlbumPage from '$lib/components/albums/AlbumPage.svelte';
+	import ArtistsPage from '$lib/components/artists/ArtistsPage.svelte';
+	import MorePage from '$lib/components/more/MorePage.svelte';
+	import HomePage from './HomePage.svelte';
+	import { tabReturnUrlContext } from '$lib/scripts/navigation';
+	import type { TabHref } from '$lib/scripts/library-navigation';
+
+	let {
+		href,
+		label,
+		positions,
+		active,
+		query = $bindable(''),
+	}: {
+		href: TabHref;
+		label: string;
+		positions: Partial<Record<TabHref, number>>;
+		active: boolean;
+		query: string;
+	} = $props();
+	setContext(
+		tabReturnUrlContext,
+		untrack(() => new URL(href, page.url.origin)),
+	);
+
+	function rememberScroll(node: HTMLElement) {
+		const initial = positions[href] ?? 0;
+		let restored = initial === 0;
+		let destroyed = false;
+		// Wait until the local library is rendered before restoring a nonzero position.
+		const unsubscribe =
+			restored ?
+				() => {}
+			:	database.subscribe(async (data) => {
+					if (!data || restored) return;
+					await tick();
+					if (destroyed || restored) return;
+					node.scrollTop = initial;
+					restored = true;
+					unsubscribe();
+				});
+		function save() {
+			if (restored) positions[href] = node.scrollTop;
+		}
+		function reset(event: Event) {
+			if (
+				event.target instanceof Element &&
+				event.target.closest('.navbar') &&
+				(event.type === 'change' || event.target.matches('input[type="search"]'))
+			)
+				node.scrollTop = 0;
+		}
+		node.addEventListener('scroll', save, { passive: true });
+		node.addEventListener('input', reset);
+		node.addEventListener('change', reset);
+		return {
+			destroy() {
+				if (node.isConnected) save();
+				destroyed = true;
+				unsubscribe();
+				node.removeEventListener('scroll', save);
+				node.removeEventListener('input', reset);
+				node.removeEventListener('change', reset);
+			},
+		};
+	}
+</script>
+
+<section
+	aria-label={label}
+	inert={!active}
+	use:rememberScroll
+	class="h-full min-w-0 shrink-0 basis-full touch-pan-y touch-pinch-zoom overflow-x-hidden overflow-y-auto overscroll-y-contain pt-[calc(0.5rem+env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-20 pl-[max(1rem,env(safe-area-inset-left))]"
+>
+	{#if href === '/'}
+		<HomePage />
+	{:else if href === '/albums'}
+		<AlbumPage mode="listened" bind:query showCreate={false} />
+	{:else if href === '/artists'}
+		<ArtistsPage bind:query showCreate={false} />
+	{:else if href === '/listen'}
+		<AlbumPage mode="unlistened" bind:query showCreate={false} />
+	{:else}
+		<MorePage />
+	{/if}
+</section>
