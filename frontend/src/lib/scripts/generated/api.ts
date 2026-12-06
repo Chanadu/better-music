@@ -33,6 +33,19 @@ export interface Album {
 	year: number | null;
 }
 
+export interface AlbumPodium {
+	custom: boolean;
+	/** @minimum 0 */
+	revision: number;
+	/**
+	 * Album IDs in rank order. An empty string leaves a rank vacant.
+	 * @minItems 3
+	 * @maxItems 3
+	 * @nullable
+	 */
+	slots: string[] | null;
+}
+
 export interface ApiErrorResponse {
 	error: string;
 }
@@ -215,6 +228,47 @@ export const getAccount = async (options?: Parameters<typeof apiFetch>[1]): Prom
 	return apiFetch<AccountResponse>(getGetAccountUrl(), {
 		...options,
 		method: 'GET',
+	});
+};
+
+export const getGetAlbumPodiumUrl = () => {
+	return `/api/account/album-podium`;
+};
+
+export const getAlbumPodium = async (options?: Parameters<typeof apiFetch>[1]): Promise<AlbumPodium> => {
+	return apiFetch<AlbumPodium>(getGetAlbumPodiumUrl(), {
+		...options,
+		method: 'GET',
+	});
+};
+
+export const getSaveAlbumPodiumUrl = () => {
+	return `/api/account/album-podium`;
+};
+
+export const saveAlbumPodium = async (
+	albumPodium: AlbumPodium,
+	options?: Parameters<typeof apiFetch>[1],
+): Promise<AlbumPodium> => {
+	const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+		if (!h) return {};
+		if (h instanceof Headers) return Object.fromEntries(h.entries());
+		if (Symbol.iterator in h) {
+			return Object.fromEntries(
+				Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+			);
+		}
+		const headers: Record<string, string | readonly string[]> = {};
+		for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+			if (value !== undefined) headers[name] = value;
+		}
+		return headers;
+	};
+	return apiFetch<AlbumPodium>(getSaveAlbumPodiumUrl(), {
+		...options,
+		method: 'PUT',
+		headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+		body: JSON.stringify(albumPodium),
 	});
 };
 

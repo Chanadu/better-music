@@ -3,6 +3,7 @@
 	import SearchBar from '$lib/components/common/SearchBar.svelte';
 	import ArtistListItem from '$lib/components/artists/ArtistListItem.svelte';
 	import CreateFab from '$lib/components/create/CreateFab.svelte';
+	import { createLibrarySearch } from '$lib/scripts/library-search';
 	import { database } from '$lib/scripts/database';
 	import { useSortPreference } from '$lib/scripts/sort-preferences.svelte';
 
@@ -23,21 +24,32 @@
 		return ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length;
 	}
 
+	const artistStats = $derived.by(() => {
+		const byArtist = new Map<string, { albumCount: number; ratings: number[] }>();
+		for (const album of $database?.albums ?? []) {
+			let stats = byArtist.get(album.artist_id);
+			if (!stats) {
+				stats = { albumCount: 0, ratings: [] };
+				byArtist.set(album.artist_id, stats);
+			}
+			stats.albumCount++;
+			if (typeof album.rating === 'number') stats.ratings.push(album.rating);
+		}
+
+		return ($database?.artists ?? []).map((artist) => {
+			const stats = byArtist.get(artist.id);
+			return {
+				artist,
+				albumCount: stats?.albumCount ?? 0,
+				averageRating: averageRating(stats?.ratings ?? []),
+			};
+		});
+	});
+	const searchArtists = $derived(createLibrarySearch(artistStats, ['artist.name']));
+
 	let items = $derived.by(() => {
-		if (!$database) return [];
-
-		const result = $database.artists
-			.map((artist) => {
-				const albums = $database!.albums.filter((album) => album.artist_id === artist.id);
-				const ratings = albums.flatMap((album) => (typeof album.rating === 'number' ? [album.rating] : []));
-
-				return {
-					artist,
-					albumCount: albums.length,
-					averageRating: averageRating(ratings),
-				};
-			})
-			.filter(({ artist }) => artist.name.toLowerCase().includes(query.trim().toLowerCase()));
+		const result = searchArtists(query);
+		if (query.trim()) return result;
 
 		const direction = sorting.reversed ? -1 : 1;
 
@@ -69,7 +81,7 @@
 	<div class="text-base-content/60 mt-4 px-2">Loading artists...</div>
 {:else if items.length === 0}
 	<div class="text-base-content/60 mt-4 px-2">
-		{query ? 'No artists match your search.' : 'No artists yet.'}
+		{query.trim() ? 'No artists match your search.' : 'No artists yet.'}
 	</div>
 {:else}
 	<ul class="list bg-base-200 rounded-box mt-4 shadow-md">

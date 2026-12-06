@@ -40,7 +40,7 @@ func TestSuperTokensCutoverFromVersionTen(test *testing.T) {
 	if err := migrations.Up(); err != nil {
 		test.Fatal(err)
 	}
-	if version, dirty, err := migrations.Version(); err != nil || version != 17 || dirty {
+	if version, dirty, err := migrations.Version(); err != nil || version != 18 || dirty {
 		test.Fatalf("version=%d dirty=%v err=%v", version, dirty, err)
 	}
 	if err := RequireAuthSchema(database); err != nil {

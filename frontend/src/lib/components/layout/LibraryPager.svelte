@@ -5,6 +5,7 @@
 	import type { EmblaCarouselType, EmblaOptionsType } from 'embla-carousel';
 	import { untrack } from 'svelte';
 	import CreateFab from '$lib/components/create/CreateFab.svelte';
+	import { database } from '$lib/scripts/database';
 	import { destinations, tabIndex, type TabHref } from '$lib/scripts/library-navigation';
 	import LibraryTabContent from './LibraryTabContent.svelte';
 
@@ -34,9 +35,10 @@
 			if (document.querySelector('dialog[open], [aria-modal="true"]')) return false;
 			if (
 				event.target instanceof Element &&
-				event.target.closest(
+				(event.target.closest(
 					'input, textarea, select, button, summary, [contenteditable], [role="slider"], [data-no-page-swipe]',
-				)
+				) ||
+					(event.type === 'mousedown' && event.target.closest('[data-album-draggable]')))
 			)
 				return false;
 			// Embla can interrupt an ongoing snap from its current position.
@@ -158,6 +160,6 @@
 
 {#if selectedIndex === 2}
 	<CreateFab type="artist" />
-{:else if selectedIndex === 1 || selectedIndex === 3}
-	<CreateFab type="album" />
+{:else if selectedIndex === 3 || (selectedIndex === 1 && (!$database || $database.albums.some((album) => album.listened)))}
+	<CreateFab type="album" slate={selectedIndex === 1} />
 {/if}

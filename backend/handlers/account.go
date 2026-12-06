@@ -27,6 +27,7 @@ func (h *Handler) registerAccount(api huma.API) {
 	}, h.getAccount)
 
 	h.registerAccountChanges(api)
+	h.registerAlbumPodium(api)
 }
 
 func (h *Handler) getAccount(ctx context.Context, _ *struct{}) (*jsonOutput[AccountResponse], error) {

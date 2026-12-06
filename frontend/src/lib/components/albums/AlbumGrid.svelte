@@ -1,93 +1,101 @@
 <script lang="ts">
-	import { ratingColor, ratingLabel } from '$lib/scripts/rating-colors';
+	import { LibraryBig, SearchX } from '@lucide/svelte';
+	import type { PodiumAlbum } from '$lib/scripts/album-podium.svelte';
+	import { createLibrarySearch } from '$lib/scripts/library-search';
 	import { database } from '$lib/scripts/database';
-	import type { Album, Artist } from '$lib/scripts/types';
+	import CreateFab from '../create/CreateFab.svelte';
 	import AlbumCard from './AlbumCard.svelte';
-
-	type Item = { album: Album; artist?: Artist };
-	function ratingHeading(rating: number | undefined) {
-		if (rating === undefined) return 'Unrated';
-		const label = ratingLabel(rating);
-		return label ? `${rating}/10 • ${label}` : `${rating}/10`;
-	}
+	import AlbumHistory from './AlbumHistory.svelte';
+	import type { HistorySort } from './album-history-sort';
 
 	let {
 		mode,
-		query = '',
-		sort = 'added',
-		reversed = false,
+		allItems,
+		query = $bindable(''),
+		sort = $bindable('added'),
+		reversed = $bindable(false),
 	}: {
 		mode: 'listened' | 'unlistened';
+		allItems: PodiumAlbum[];
 		query?: string;
-		sort?: 'album' | 'artist' | 'added';
+		sort?: HistorySort | 'added';
 		reversed?: boolean;
 	} = $props();
 
+	let search = $derived(query.trim());
+	const searchAlbums = $derived(createLibrarySearch(allItems, ['album.title', 'artist']));
+
 	let items = $derived.by(() => {
-		if (!$database) return [];
-		const artists = new Map($database.artists.map((artist) => [artist.id, artist]));
-		const result = $database.albums
-			.filter((album) => album.listened === (mode === 'listened'))
-			.map((album) => ({ album, artist: artists.get(album.artist_id) }))
-			.filter(
-				({ album, artist }) =>
-					album.title.toLowerCase().includes(query.trim().toLowerCase()) ||
-					(artist?.name.toLowerCase() ?? '').includes(query.trim().toLowerCase()),
-			);
+		const result = searchAlbums(search);
+		if (search) return result;
 
 		const direction = reversed ? -1 : 1;
 
 		return result.sort((a, b) => {
 			if (sort === 'artist') {
-				return direction * (a.artist?.name ?? '').localeCompare(b.artist?.name ?? '');
+				return direction * (a.artist ?? '').localeCompare(b.artist ?? '');
+			}
+
+			if (sort === 'listened' || sort === 'rating') {
+				const first = sort === 'rating' ? (a.album.rating ?? NaN) : Date.parse(a.album.listened_at ?? '');
+
+				const second = sort === 'rating' ? (b.album.rating ?? NaN) : Date.parse(b.album.listened_at ?? '');
+
+				if (!Number.isFinite(first)) return Number.isFinite(second) ? 1 : 0;
+				if (!Number.isFinite(second)) return -1;
+
+				return direction * (second - first);
 			}
 
 			if (sort === 'added') {
-				return direction * (new Date(b.album.created_at).getTime() - new Date(a.album.created_at).getTime());
+				return direction * (Date.parse(b.album.created_at) - Date.parse(a.album.created_at));
 			}
 
 			return direction * a.album.title.localeCompare(b.album.title);
 		});
 	});
-
-	let groups = $derived.by(() => {
-		if (mode === 'unlistened') return [{ rating: undefined, albums: items }];
-		const map = new Map<number | undefined, Item[]>();
-		for (const item of items) {
-			const rating = item.album.rating ?? undefined;
-			map.set(rating, [...(map.get(rating) ?? []), item]);
-		}
-		return [...map].sort(([a], [b]) => (b ?? -1) - (a ?? -1)).map(([rating, albums]) => ({ rating, albums }));
-	});
 </script>
 
-{#if mode === 'unlistened' || items.length === 0}
+{#if mode === 'unlistened'}
 	<div class="divider mt-2 mb-0"></div>
 {/if}
 
-{#if !$database}
-	<div class="text-base-content/60 mt-4 px-2">Loading albums...</div>
-{:else if items.length === 0}
-	<div class="text-base-content/60 mt-4 px-2">
-		{query ? `No ${mode} albums match your search.` : `No ${mode} albums yet.`}
-	</div>
-{:else}
-	<div class={mode === 'unlistened' ? 'mt-4' : ''}>
-		{#each groups as group}
-			<section class="pb-2">
-				{#if mode === 'listened'}
-					<div class="divider divider-primary text-xl" style:color={ratingColor(group.rating)}>
-						{ratingHeading(group.rating)} • {group.albums.length}
-						{group.albums.length === 1 ? 'album' : 'albums'}
-					</div>
-				{/if}
+{#if $database && mode === 'listened'}
+	<AlbumHistory {items} {allItems} bind:sort bind:reversed />
+{/if}
 
-				<div class="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
-					{#each group.albums as item}
-						<AlbumCard album={item.album} subtitle={item.artist?.name ?? 'Unknown Artist'} compact />
-					{/each}
-				</div>
-			</section>
+{#if $database && !items.length && mode === 'listened'}
+	<div class="mx-auto grid max-w-sm justify-items-center gap-3 px-4 py-16 text-center" aria-live="polite">
+		{#if search}
+			<SearchX size={42} class="text-(--bm-accent)" aria-hidden="true" />
+			<h2 class="text-xl font-semibold">No albums found</h2>
+			<p class="text-sm wrap-anywhere text-(--bm-text-muted)">No albums match “{search}”.</p>
+			<button
+				type="button"
+				onclick={() => (query = '')}
+				class="min-h-11 cursor-pointer rounded-lg px-4 text-sm font-semibold text-(--bm-primary) hover:bg-(--bm-secondary) focus-visible:outline-2 focus-visible:outline-(--bm-accent)"
+			>
+				Clear search
+			</button>
+		{:else}
+			<LibraryBig size={42} class="text-(--bm-accent)" aria-hidden="true" />
+			<h2 class="text-xl font-semibold">No listened albums yet</h2>
+			<p class="text-sm text-(--bm-text-muted)">Add an album you’ve listened to to start your history.</p>
+			<div class="@min-[44rem]:hidden"><CreateFab type="album" inline /></div>
+		{/if}
+	</div>
+{:else if !$database}
+	<p class={mode === 'listened' ? 'py-6 text-sm text-(--bm-text-muted)' : 'text-base-content/60 mt-4 px-2'}>
+		Loading albums…
+	</p>
+{:else if !items.length}
+	<p class="text-base-content/60 mt-4 px-2">
+		{search ? 'No unlistened albums match your search.' : 'No unlistened albums yet.'}
+	</p>
+{:else if mode === 'unlistened'}
+	<div class="mt-4 grid grid-cols-3 gap-3 pb-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
+		{#each items as { album, artist } (album.id)}
+			<AlbumCard {album} subtitle={artist ?? 'Unknown Artist'} compact />
 		{/each}
 	</div>
 {/if}

@@ -49,7 +49,7 @@
 		function reset(event: Event) {
 			if (
 				event.target instanceof Element &&
-				event.target.closest('.navbar') &&
+				event.target.closest('.navbar, [data-library-controls]') &&
 				(event.type === 'change' || event.target.matches('input[type="search"]'))
 			)
 				node.scrollTop = 0;
@@ -72,6 +72,7 @@
 
 <section
 	aria-label={label}
+	data-library-scroll
 	inert={!active}
 	use:rememberScroll
 	class="h-full min-w-0 shrink-0 basis-full touch-pan-y touch-pinch-zoom overflow-x-hidden overflow-y-auto overscroll-y-contain pt-[calc(0.5rem+env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-20 pl-[max(1rem,env(safe-area-inset-left))]"
