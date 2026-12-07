@@ -1,6 +1,7 @@
 <script lang="ts" generics="T extends string">
 	import { ArrowDownWideNarrow, Search, X } from '@lucide/svelte';
 	import { tick, type Snippet } from 'svelte';
+	import LibraryControlTray from './LibraryControlTray.svelte';
 	import SearchBar from './SearchBar.svelte';
 	import LibrarySortRow, { type SortColumn } from './LibrarySortRow.svelte';
 
@@ -33,9 +34,6 @@
 	let searchExpanded = $derived(!sortOpen && (searchOpen || Boolean(query)));
 	let searchInput = $state<HTMLInputElement>();
 	let searchButton = $state<HTMLButtonElement>();
-	const sortRowId = $props.id();
-	let sortButton = $state<HTMLButtonElement>();
-	let sortRow = $state<HTMLDivElement>();
 
 	async function closeSearch() {
 		query = '';
@@ -51,22 +49,6 @@
 
 		await tick();
 		searchInput?.focus();
-	}
-
-	async function toggleSort() {
-		sortOpen = !sortOpen;
-
-		if (sortOpen) {
-			await tick();
-			sortRow?.querySelector('button')?.focus();
-		} else {
-			sortButton?.focus();
-		}
-	}
-
-	function closeSort() {
-		sortOpen = false;
-		sortButton?.focus();
 	}
 </script>
 
@@ -129,53 +111,19 @@
 			</button>
 		</div>
 
-		<div
-			class={[
-				'absolute inset-y-0 inset-e-0 transition-[width] duration-200 ease-out motion-reduce:transition-none @min-[44rem]:hidden',
-				sortOpen ? 'w-[calc(100%-3rem)]' : 'w-11',
-			]}
+		<LibraryControlTray
+			bind:open={sortOpen}
+			openLabel={`Sort ${collection}`}
+			closeLabel={`Close ${itemName} sorting`}
+			class={['@min-[44rem]:hidden', sortOpen ? 'w-[calc(100%-3rem)]' : 'w-11'].join(' ')}
 		>
-			<div
-				id={sortRowId}
-				bind:this={sortRow}
-				inert={!sortOpen}
-				class={[
-					'absolute inset-0 overflow-hidden rounded-lg border-b-2 border-transparent bg-(--bm-secondary) ps-11 transition-opacity duration-200 ease-out focus-within:border-(--bm-accent) motion-reduce:transition-none',
-					sortOpen ? 'opacity-100' : 'pointer-events-none opacity-0',
-				]}
-			>
-				<LibrarySortRow {columns} label={sortingLabel} bind:sort bind:reversed onclose={closeSort} />
-			</div>
-			<button
-				type="button"
-				bind:this={sortButton}
-				aria-label={sortOpen ? `Close ${itemName} sorting` : `Sort ${collection}`}
-				aria-expanded={sortOpen}
-				aria-controls={sortRowId}
-				onclick={toggleSort}
-				onkeydown={(event) => {
-					if (sortOpen && event.key === 'Escape') closeSort();
-				}}
-				class="absolute inset-y-0 inset-s-0 grid size-11 place-items-center rounded-lg text-(--bm-primary) hover:text-(--bm-text) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--bm-accent)"
-			>
-				<ArrowDownWideNarrow
-					size={23}
-					aria-hidden="true"
-					class={[
-						'col-start-1 row-start-1 transition-[opacity,scale] duration-200 motion-reduce:transition-none',
-						sortOpen && 'scale-75 opacity-0',
-					]}
-				/>
-				<X
-					size={19}
-					aria-hidden="true"
-					class={[
-						'col-start-1 row-start-1 transition-[opacity,scale] duration-200 motion-reduce:transition-none',
-						!sortOpen && 'scale-75 opacity-0',
-					]}
-				/>
-			</button>
-		</div>
+			{#snippet trigger()}
+				<ArrowDownWideNarrow size={23} />
+			{/snippet}
+			{#snippet children(onEscape)}
+				<LibrarySortRow {columns} label={sortingLabel} bind:sort bind:reversed onkeydown={onEscape} />
+			{/snippet}
+		</LibraryControlTray>
 
 		<div class="hidden w-64 @min-[44rem]:block">
 			<SearchBar placeholder={searchLabel} bind:value={query} slate onescape={closeSearch} />

@@ -1,17 +1,12 @@
 <script lang="ts">
-	import LibraryStats from '$lib/components/more/LibraryStats.svelte';
-	import AccountSettings from '$lib/components/more/AccountSettings.svelte';
-	import AppSettings from '$lib/components/more/AppSettings.svelte';
+	import LibraryStats from './LibraryStats.svelte';
+	import AppSettings from './AppSettings.svelte';
 </script>
 
-<div class="mx-auto flex w-full flex-col py-4 sm:py-6 lg:w-4/5">
-	<LibraryStats />
-
-	<div class="divider my-8 sm:my-10"></div>
-
-	<AppSettings />
-
-	<div class="divider my-8 sm:my-10"></div>
-
-	<AccountSettings />
+<div class="more-page w-full py-4 text-(--more-text) lg:pt-6 lg:pb-12">
+	<h1 class="mb-5 text-3xl font-semibold tracking-tight lg:mb-8 lg:text-4xl">More</h1>
+	<div class="grid items-start gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,4fr)] lg:gap-12 xl:gap-16">
+		<LibraryStats />
+		<AppSettings />
+	</div>
 </div>

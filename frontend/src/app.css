@@ -109,3 +109,43 @@
 @utility library-secondary-action {
 	@apply border-transparent! bg-(--bm-secondary)! text-(--bm-secondary-text)! hover:brightness-110;
 }
+
+@utility more-setting-row {
+	@apply flex min-h-11 w-full items-center gap-3 px-1.5 py-2 text-start text-sm sm:text-base;
+	& > :first-child {
+		@apply shrink-0;
+	}
+}
+
+@utility more-inline-action {
+	@apply library-nav-focus inline-flex min-h-10 min-w-[5.25rem] shrink-0 items-center justify-center rounded-lg bg-(--more-button-bg) px-3 text-sm font-semibold text-(--more-text) transition-colors hover:bg-(--more-button-hover) disabled:bg-(--more-button-bg) disabled:text-(--more-muted);
+}
+
+@utility more-action-danger {
+	@apply bg-error/12 text-error hover:bg-error/20;
+}
+
+@utility more-page {
+	--more-accent: var(--color-accent);
+	--more-accent-text: var(--color-accent-content);
+	--more-button-bg: color-mix(in srgb, var(--more-muted) 15%, transparent);
+	--more-button-hover: color-mix(in srgb, var(--more-muted) 24%, transparent);
+	--more-muted: color-mix(in srgb, var(--color-base-content) 78%, var(--color-base-300));
+	--more-primary: var(--color-primary);
+	--more-stat-artists: var(--color-secondary);
+	--more-stat-queue: var(--color-success);
+	--more-stat-rating: var(--color-warning);
+	--more-text: var(--color-base-content);
+
+	html[data-theme='bettermusic'] & {
+		--more-accent: var(--bm-primary);
+		--more-accent-text: var(--bm-primary-text);
+		--more-button-bg: var(--bm-secondary);
+		--more-muted: var(--bm-text-muted);
+		--more-primary: var(--bm-accent);
+		--more-stat-artists: #c7b6f5;
+		--more-stat-queue: #90dac6;
+		--more-stat-rating: #f3cc83;
+		--more-text: var(--bm-text);
+	}
+}

@@ -1,10 +1,13 @@
 <script lang="ts">
+	import { page } from '$app/state';
+	import { listenedInPeriod, listeningPeriods, parseListeningPeriod } from '$lib/scripts/listening-period';
 	import { Headphones, LibraryBig, SearchX } from '@lucide/svelte';
 	import { database } from '$lib/scripts/database';
 	import { untrack } from 'svelte';
 	import { createLibrarySearch } from '$lib/scripts/library-search';
 	import { useSortPreference } from '$lib/scripts/sort-preferences.svelte';
 	import AlbumHistory from './AlbumHistory.svelte';
+	import AlbumFilterPills from './AlbumFilterPills.svelte';
 	import AlbumQueue from './AlbumQueue.svelte';
 	import { historyColumns, queueColumns, sortAlbums } from './album-sort';
 	import NextAlbum from './NextAlbum.svelte';
@@ -30,6 +33,25 @@
 			.map((album) => ({ album, artist: artists.get(album.artist_id) }));
 	});
 
+	const ratingFilter = $derived(
+		listened && page.url.pathname === '/albums' ? page.url.searchParams.get('rating') : null,
+	);
+	const rating = $derived(ratingFilter && /^[1-5]$/.test(ratingFilter) ? Number(ratingFilter) : null);
+	const period = $derived(parseListeningPeriod(rating === null ? null : page.url.searchParams.get('period')));
+	const periodLabel = $derived(listeningPeriods.find(({ value }) => value === period)?.label ?? 'All time');
+	const filteredItems = $derived.by(() => {
+		if (rating === null) return allItems;
+		const now = new Date();
+		return allItems.filter(({ album }) => album.rating === rating && listenedInPeriod(album, period, now));
+	});
+
+	let appliedFilter = '';
+	$effect.pre(() => {
+		const filter = rating === null ? '' : `${rating}:${period}`;
+		if (filter && filter !== appliedFilter) query = '';
+		appliedFilter = filter;
+	});
+
 	const sorting = useSortPreference(
 		() => `bettermusic:sort:${listened ? 'albums' : 'listen'}`,
 		untrack(() => columns.map((column) => column.value)),
@@ -37,9 +59,9 @@
 	);
 
 	const search = $derived(query.trim());
-	const searchAlbums = $derived(createLibrarySearch(allItems, ['album.title', 'artist']));
+	const searchAlbums = $derived(createLibrarySearch(filteredItems, ['album.title', 'artist']));
 	const items = $derived(
-		search ? searchAlbums(search) : sortAlbums(allItems.slice(), sorting.sort, sorting.reversed),
+		search ? searchAlbums(search) : sortAlbums(filteredItems.slice(), sorting.sort, sorting.reversed),
 	);
 </script>
 
@@ -59,6 +81,9 @@
 				>
 					Clear search
 				</button>
+			{:else if rating !== null}
+				<LibraryBig size={42} class="text-(--bm-accent)" aria-hidden="true" />
+				<h2 class="text-xl font-semibold">No albums match these filters</h2>
 			{:else if listened}
 				<LibraryBig size={42} class="text-(--bm-accent)" aria-hidden="true" />
 				<h2 class="text-xl font-semibold">No listened albums yet</h2>
@@ -88,8 +113,17 @@
 		{/snippet}
 	</LibraryPageHeader>
 	{#if listened}
+		{#if rating !== null}
+			<AlbumFilterPills {rating} {periodLabel} onclear={() => (query = '')} />
+		{/if}
 		{#if $database}
-			<AlbumHistory {items} {allItems} bind:sort={sorting.sort} bind:reversed={sorting.reversed} />
+			<AlbumHistory
+				{items}
+				{allItems}
+				showPodium={rating === null}
+				bind:sort={sorting.sort}
+				bind:reversed={sorting.reversed}
+			/>
 		{/if}
 		{@render collectionStatus()}
 	{:else}

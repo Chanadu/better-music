@@ -1,31 +1,48 @@
 <script lang="ts">
+	import type { ListeningPeriod } from '$lib/scripts/listening-period';
 	import { ratingColor } from '$lib/scripts/rating-colors';
 
 	type RatingCount = { rating: number; count: number };
 
-	let { distribution }: { distribution: RatingCount[] } = $props();
+	let { distribution, period }: { distribution: RatingCount[]; period: ListeningPeriod } = $props();
 	let maximum = $derived(Math.max(...distribution.map(({ count }) => count), 1));
 </script>
 
-<div class="bg-base-200 h-full rounded-xl px-4 pt-5 pb-4 shadow-sm sm:px-6 sm:pt-6">
-	<h2 class="text-lg font-black">Rating distribution</h2>
-	<p class="text-base-content/50 mt-0.5 text-sm">Albums listened to in the selected period</p>
-
-	<div class="mt-6 grid h-52 grid-cols-10 items-end gap-1 sm:gap-3" aria-label="Rating distribution chart">
-		{#each distribution as item}
-			<div class="flex h-full min-w-0 flex-col items-center justify-end gap-2">
-				<span class="text-base-content/60 text-xs font-bold" aria-hidden={item.count === 0}>{item.count}</span>
-				<div class="flex h-36 w-full items-end justify-center">
-					<div
-						class="w-full rounded-t-sm transition-[height] duration-300"
-						class:min-h-1={item.count > 0}
-						style:height={`${(item.count / maximum) * 100}%`}
-						style:background-color={ratingColor(item.rating)}
-						title={`${item.count} ${item.count === 1 ? 'album' : 'albums'} rated ${item.rating}`}
-					></div>
-				</div>
-				<span class="text-base-content/60 text-xs font-bold">{item.rating}</span>
-			</div>
+<figure class="mt-6" aria-labelledby="rating-distribution-heading">
+	<ol
+		role="list"
+		class="relative mt-2 grid grid-cols-5 gap-2.5 px-1 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-7 before:h-px before:bg-(--more-muted)/40 sm:gap-3"
+	>
+		{#each distribution as { rating, count } (rating)}
+			{@const summary = `${rating} ${rating === 1 ? 'star' : 'stars'}, ${count} ${count === 1 ? 'album' : 'albums'}`}
+			<li class="min-w-0 text-center">
+				<a
+					href={`/albums?rating=${rating}&period=${period}`}
+					title={summary}
+					class="library-nav-focus block rounded-md hover:bg-(--more-button-bg)/45"
+				>
+					<span class="sr-only">{summary}</span>
+					<div class="relative flex h-27 items-end sm:h-36 lg:h-[clamp(12rem,30vh,24rem)]" aria-hidden="true">
+						<div
+							class="relative flex w-full items-start justify-center rounded-t-md transition-[height] duration-200 motion-reduce:transition-none"
+							class:min-h-1={count > 0}
+							style:background-color={ratingColor(rating * 2)}
+							style:height={`${(count / maximum) * 100}%`}
+						>
+							{#if count > 0}
+								<span
+									class="absolute bottom-full mb-1 text-xs font-medium text-(--more-muted) tabular-nums"
+									>{count}</span
+								>
+							{/if}
+						</div>
+					</div>
+					<span
+						class="flex h-7 items-end justify-center gap-0.5 text-xs font-semibold text-(--more-muted) tabular-nums"
+						aria-hidden="true">{rating}<span aria-hidden="true">★</span></span
+					>
+				</a>
+			</li>
 		{/each}
-	</div>
-</div>
+	</ol>
+</figure>

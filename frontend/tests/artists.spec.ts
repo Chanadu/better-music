@@ -2,6 +2,20 @@ import { expect, test } from '@playwright/test';
 import type { Artist } from '../src/lib/scripts/generated/api';
 import { albums, artist, bounds, mockLibrary } from './support/library';
 
+test('discography sorting stays native with a saved custom dropdown preference', async ({ page }) => {
+	await page.addInitScript(() => {
+		localStorage.setItem('bettermusic:settings', JSON.stringify({ useNativeDropdowns: false }));
+	});
+	await mockLibrary(page, albums);
+	await page.goto(`/artist?id=${artist.id}`);
+
+	const sort = page.getByRole('combobox', { name: 'discography-sort' });
+	await expect(sort).toHaveValue('year');
+	await sort.selectOption('rating');
+	await page.reload();
+	await expect(sort).toHaveValue('rating');
+});
+
 test('Artists uses the animated mobile controls and sortable desktop columns', async ({ page }) => {
 	const otherArtist: Artist = {
 		...artist,

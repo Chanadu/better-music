@@ -82,7 +82,6 @@ const definitions = {
 		(value): value is ThemePreference =>
 			value === 'system' || value === 'bettermusic' || daisyThemes.includes(value as DaisyTheme),
 	),
-	useNativeDropdowns: defineSetting(false, (value): value is boolean => typeof value === 'boolean'),
 	ratingLabels: defineSetting(
 		defaultRatingLabels,
 		(value): value is string[] =>

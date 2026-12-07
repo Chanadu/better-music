@@ -129,8 +129,8 @@ export function parseLibraryImport(text: string): ImportedLibrary {
 			fail('Invalid listening status.');
 		}
 
-		if (row.rating != null && !isAlbumRating(row.rating)) {
-			fail('Ratings must be integers from 1 to 10.');
+		if (row.rating != null && (!isAlbumRating(row.rating) || row.rating > 5)) {
+			fail('Ratings must be integers from 1 to 5.');
 		}
 
 		if (row.year != null && !isAlbumYear(row.year)) {
@@ -160,7 +160,7 @@ export function parseLibraryImport(text: string): ImportedLibrary {
 	return { artists, albums };
 }
 
-export async function importLibraryJson(text: string): Promise<{ artists: number; albums: number; skipped: number }> {
+export async function importLibraryJson(text: string): Promise<{ added: number; updated: number }> {
 	const source = parseLibraryImport(text);
 	const userId = getCurrentUserId(),
 		session = getSessionGeneration();
@@ -176,64 +176,54 @@ export async function importLibraryJson(text: string): Promise<{ artists: number
 		}
 	};
 
-	const result = { artists: 0, albums: 0, skipped: 0 };
+	const result = { added: 0, updated: 0 };
 	const artists = new Map(existing.artists.map((artist) => [artist.name.toLowerCase(), artist.id]));
-	const albums = new Set(
-		existing.albums.map((album) => JSON.stringify([album.artist_id, album.title.toLowerCase()])),
-	);
-
+	const albumKey = (artistId: EntityId, title: string) => JSON.stringify([artistId, title.toLowerCase()]);
+	const albums = new Map(existing.albums.map((album) => [albumKey(album.artist_id, album.title), album.id]));
 	const mappedIds = new Map<EntityId, EntityId>();
 
 	try {
 		for (const artist of source.artists) {
 			checkSession();
-			let targetId = artists.get(artist.name.toLowerCase());
+			const { name, cover_url, spotify_id } = artist;
+			const payload = { name, cover_url, spotify_id };
+			const targetId = artists.get(name.toLowerCase());
 
 			if (targetId === undefined) {
-				const { name, cover_url, spotify_id } = artist;
-				targetId = (
-					await artistsLibrary.create({ name, cover_url, spotify_id }, artist.created_at || undefined)
-				).id;
-
-				artists.set(name.toLowerCase(), targetId);
-				result.artists++;
+				const added = await artistsLibrary.create(payload, artist.created_at || undefined);
+				mappedIds.set(artist.id, added.id);
+				result.added++;
 			} else {
-				result.skipped++;
+				await artistsLibrary.update(targetId, payload);
+				mappedIds.set(artist.id, targetId);
+				result.updated++;
 			}
-
-			mappedIds.set(artist.id, targetId);
 		}
 
 		for (const album of source.albums) {
 			checkSession();
-
-			const artist_id = mappedIds.get(album.artist_id)!;
-			const key = JSON.stringify([artist_id, album.title.toLowerCase()]);
-
-			if (albums.has(key)) {
-				result.skipped++;
-				continue;
-			}
-
+			const artistId = mappedIds.get(album.artist_id)!;
 			const { title, cover_url, spotify_id, year, listened, rating, comment, listened_at } = album;
+			const payload = {
+				artist_id: artistId,
+				title,
+				cover_url,
+				spotify_id,
+				year,
+				listened,
+				rating,
+				comment,
+				listened_at,
+			};
+			const targetId = albums.get(albumKey(artistId, title));
 
-			await albumsLibrary.create(
-				{
-					artist_id,
-					title,
-					cover_url,
-					spotify_id,
-					year,
-					listened,
-					rating,
-					comment,
-					listened_at,
-				},
-				album.created_at || undefined,
-			);
-
-			albums.add(key);
-			result.albums++;
+			if (targetId === undefined) {
+				await albumsLibrary.create(payload, album.created_at || undefined);
+				result.added++;
+			} else {
+				await albumsLibrary.update(targetId, payload);
+				result.updated++;
+			}
 		}
 	} catch (error) {
 		let message = 'Please try again.';
@@ -243,7 +233,7 @@ export async function importLibraryJson(text: string): Promise<{ artists: number
 		}
 
 		throw new Error(
-			`Import stopped after adding ${result.artists} artists and ${result.albums} albums. You can retry the file; existing records are skipped. ${message}`,
+			`Import stopped. Added ${result.added} records and overwrote ${result.updated} records before the error. You can retry the file. ${message}`,
 		);
 	}
 

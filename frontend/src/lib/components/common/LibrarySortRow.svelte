@@ -11,14 +11,14 @@
 		layout,
 		sort = $bindable(),
 		reversed = $bindable(),
-		onclose,
+		onkeydown,
 	}: {
 		columns: readonly SortColumn<T>[];
 		label: string;
 		layout?: string;
 		sort: T;
 		reversed: boolean;
-		onclose?: () => void;
+		onkeydown?: (event: KeyboardEvent) => void;
 	} = $props();
 
 	function sortBy(value: T) {
@@ -58,9 +58,7 @@
 					:	'text-(--bm-text-muted) hover:text-(--bm-text)',
 				]}
 			onclick={() => sortBy(column.value)}
-			onkeydown={(event) => {
-				if (event.key === 'Escape') onclose?.();
-			}}
+			{onkeydown}
 		>
 			<span class={layout ? undefined : 'min-w-0 truncate'}
 				>{layout ? column.label : (column.shortLabel ?? column.label)}</span

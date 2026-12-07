@@ -5,7 +5,7 @@ export const tabReturnUrlContext = Symbol('library-tab-return-url');
 
 export function useReturnUrl() {
 	const tabUrl = getContext<URL | undefined>(tabReturnUrlContext);
-	return () => tabUrl ?? page.url;
+	return () => (!tabUrl || page.url.pathname === tabUrl.pathname ? page.url : tabUrl);
 }
 
 export function withReturnTo(href: string, currentUrl: URL) {

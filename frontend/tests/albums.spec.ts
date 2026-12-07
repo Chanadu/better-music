@@ -52,7 +52,9 @@ test('mobile sorting uses the header and desktop sorting uses the column headers
 	const closedSearch = await bounds(search);
 	const closedSort = await bounds(sort);
 	await sort.click();
-	const group = page.getByRole('group', { name: 'Album sorting' });
+	const group = page
+		.locator('[data-library-controls]')
+		.getByRole('group', { name: 'Album sorting', includeHidden: true });
 	await expect.poll(async () => (await bounds(group)).width).toBeGreaterThan(250);
 	const openSort = page.getByRole('button', { name: 'Close album sorting' });
 	await expect.poll(async () => (await bounds(openSort)).x).toBeLessThan(closedSort.x - 200);

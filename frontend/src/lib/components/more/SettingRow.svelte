@@ -1,48 +1,66 @@
 <script lang="ts">
-	import type { Component, Snippet } from 'svelte';
+	import { ChevronRight } from '@lucide/svelte';
+	import type { Snippet } from 'svelte';
 
 	let {
 		title,
-		description,
-		descriptionContent,
 		icon: Icon,
 		tone = 'primary',
+		value,
+		description,
+		secondary,
+		onclick,
+		disabled,
 		children,
 	}: {
 		title: string;
-		description: string;
-		descriptionContent?: Snippet;
-		icon: Component<{ class?: string }>;
-		tone?: 'primary' | 'accent';
+		icon: typeof ChevronRight;
+		tone?: 'primary' | 'accent' | 'error';
+		value?: string;
+		description?: string;
+		secondary?: Snippet;
+		onclick?: () => void;
+		disabled?: boolean;
 		children?: Snippet;
 	} = $props();
 
 	const tones = {
-		primary: 'bg-primary text-primary-content',
-		accent: 'bg-accent text-accent-content',
+		primary: 'text-(--more-primary)',
+		accent: 'text-(--more-accent)',
+		error: 'text-error',
 	};
 </script>
 
-<div class="flex items-center gap-4 p-4 sm:p-5">
-	<div class={`${tones[tone]} flex size-11 shrink-0 items-center justify-center rounded-full`}>
-		<Icon class="size-5" />
-	</div>
-
-	<div class="min-w-0 flex-1">
-		<h3 class="font-bold">
-			{title}
-		</h3>
-
-		<p class="text-base-content/55 text-sm">
-			{#if descriptionContent}{@render descriptionContent()}{:else}
-				{description}
-			{/if}
-		</p>
-	</div>
-
-	{#if children}
-		{@render children()}
-	{:else}
-		<span class="badge badge-ghost shrink-0"> Coming soon </span>
+{#snippet rowContent()}
+	<span class={['grid size-7 place-items-center', tones[tone]]}>
+		<Icon size={17} aria-hidden="true" />
+	</span>
+	<span class="min-w-0 flex-1 wrap-anywhere">
+		<span class="block font-medium">{title}</span>
+		{#if secondary}
+			<span class="block text-xs leading-snug text-(--more-muted)">{@render secondary()}</span>
+		{:else if description}
+			<span class="block text-xs leading-snug text-(--more-muted)">{description}</span>
+		{/if}
+	</span>
+	{#if value}
+		<span class="text-right text-xs text-(--more-muted) sm:text-sm">{value}</span>
 	{/if}
-</div>
+{/snippet}
+
+{#if onclick}
+	<button
+		type="button"
+		class="more-setting-row library-nav-focus rounded-lg px-1 transition-colors enabled:hover:bg-(--more-button-bg) disabled:opacity-60"
+		{onclick}
+		{disabled}
+	>
+		{@render rowContent()}
+		<ChevronRight size={16} class="shrink-0 text-(--more-muted)" aria-hidden="true" />
+	</button>
+{:else}
+	<div class="more-setting-row">
+		{@render rowContent()}
+		{@render children?.()}
+	</div>
+{/if}

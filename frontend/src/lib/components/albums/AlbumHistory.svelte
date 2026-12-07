@@ -22,11 +22,13 @@
 	let {
 		items,
 		allItems,
+		showPodium = true,
 		sort = $bindable(),
 		reversed = $bindable(),
 	}: {
 		items: PodiumAlbum[];
 		allItems: PodiumAlbum[];
+		showPodium?: boolean;
 		sort: AlbumSort;
 		reversed: boolean;
 	} = $props();
@@ -84,7 +86,7 @@
 	let dragSource = $state<'row' | 'podium' | null>(null);
 	let draggedAlbumId = $state<string>();
 	let previewOffset = $state({ x: 0, y: 0 });
-	let hasPodium = $derived(allItems.length > 0 || placement.custom || placement.loadError);
+	let hasPodium = $derived(showPodium && (allItems.length > 0 || placement.custom || placement.loadError));
 	let overlap = $derived(hasPodium && items.length > 0 && !placement.loadError);
 	let podium = $state<HTMLElement>();
 	let scrollProgress = $state(0);
@@ -255,7 +257,12 @@
 					draggedId={draggedAlbumId}
 				>
 					{#snippet row({ album, artist })}
-						<AlbumHistoryRow {album} {artist} disabled={placement.disabled} change={placement.change} />
+						<AlbumHistoryRow
+							{album}
+							{artist}
+							disabled={!showPodium || placement.disabled}
+							change={placement.change}
+						/>
 					{/snippet}
 				</VirtualLibraryList>
 			</AlbumHistoryDropZone>

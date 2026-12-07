@@ -1,45 +1,37 @@
 <script lang="ts">
-	import StatCard from '$lib/components/common/StatCard.svelte';
+	import { Headphones, ListMusic, Star, Users } from '@lucide/svelte';
+	import { onMount } from 'svelte';
+	import ListeningPeriodControl from './ListeningPeriodControl.svelte';
 	import RatingDistributionChart from './RatingDistributionChart.svelte';
-	import AlbumIcon from '$lib/components/icons/AlbumIcon.svelte';
-	import ArtistIcon from '$lib/components/icons/ArtistIcon.svelte';
-	import HeadphonesIcon from '$lib/components/icons/HeadphonesIcon.svelte';
-	import StarIcon from '$lib/components/icons/StarIcon.svelte';
 	import { database } from '$lib/scripts/database';
-	import { ratingColor } from '$lib/scripts/rating-colors';
-	import type { Album } from '$lib/scripts/types';
+	import { listenedInPeriod, parseListeningPeriod, type ListeningPeriod } from '$lib/scripts/listening-period';
+	import { sessionStorageSafe } from '$lib/scripts/storage';
 
-	type TimeFilter = 'month' | 'year' | 'all';
+	const stars = [1, 2, 3, 4, 5] as const;
 
-	const filters: { value: TimeFilter; label: string }[] = [
-		{ value: 'month', label: 'This month' },
-		{ value: 'year', label: 'This year' },
-		{ value: 'all', label: 'All time' },
-	];
+	let timeFilter = $state<ListeningPeriod>('all');
 
-	let timeFilter = $state<TimeFilter>('all');
+	const periodKey = 'bettermusic:more:listening-period';
 
-	function isInPeriod(album: Album, filter: TimeFilter) {
-		if (!album.listened) return false;
-		if (filter === 'all') return true;
-		if (!album.listened_at) return false;
+	onMount(() => {
+		timeFilter = parseListeningPeriod(sessionStorageSafe.get(periodKey));
+	});
 
-		const listenedAt = new Date(album.listened_at);
-		if (Number.isNaN(listenedAt.getTime())) return false;
-
-		const now = new Date();
-		if (listenedAt.getFullYear() !== now.getFullYear()) return false;
-
-		return filter === 'year' || listenedAt.getMonth() === now.getMonth();
+	function selectPeriod(period: ListeningPeriod) {
+		timeFilter = period;
+		sessionStorageSafe.set(periodKey, period);
 	}
 
 	let stats = $derived.by(() => {
 		const albums = $database?.albums ?? [];
-		const listenedAlbums = albums.filter((album) => isInPeriod(album, timeFilter));
-		const ratings = listenedAlbums.flatMap((album) => (typeof album.rating === 'number' ? [album.rating] : []));
-		const distribution = Array.from({ length: 10 }, (_, index) => ({
-			rating: index + 1,
-			count: ratings.filter((rating) => Math.round(rating) === index + 1).length,
+		const now = new Date();
+		const listenedAlbums = albums.filter((album) => listenedInPeriod(album, timeFilter, now));
+		const ratings = listenedAlbums.flatMap(({ rating }) =>
+			typeof rating === 'number' && Number.isInteger(rating) && rating >= 1 && rating <= 5 ? [rating] : [],
+		);
+		const distribution = stars.map((rating) => ({
+			rating,
+			count: ratings.filter((value) => value === rating).length,
 		}));
 
 		return {
@@ -53,69 +45,40 @@
 	});
 </script>
 
-<section aria-labelledby="library-stats-heading">
-	<div class="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-		<div>
-			<h1
-				id="library-stats-heading"
-				class="text-base-content text-lg font-bold tracking-[0.14em] uppercase sm:text-xl"
-			>
-				Your library
-			</h1>
-		</div>
-
-		<div class="join w-full sm:w-fit" aria-label="Stats time period">
-			{#each filters as filter}
-				<button
-					type="button"
-					class="join-item btn hover-lift btn-sm sm:btn-md flex-1 border-0 shadow-sm sm:flex-none sm:px-6"
-					class:btn-secondary={timeFilter === filter.value}
-					class:btn-soft={timeFilter !== filter.value}
-					aria-pressed={timeFilter === filter.value}
-					onclick={() => (timeFilter = filter.value)}
-				>
-					{filter.label}
-				</button>
-			{/each}
-		</div>
-	</div>
-
+<section aria-label="Your library">
 	{#if !$database}
-		<div class="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Loading library stats">
-			{#each Array(4) as _}
-				<div class="bg-base-200 flex min-h-28 items-center gap-4 rounded-xl px-5 py-4 shadow-sm">
-					<div class="skeleton size-11 shrink-0 rounded-full"></div>
-					<div class="min-w-0 flex-1">
-						<div class="skeleton h-3 w-16"></div>
-						<div class="skeleton mt-2 h-7 w-12"></div>
-					</div>
+		<p class="min-h-48 py-5 text-sm text-(--more-muted)" role="status">Loading library stats…</p>
+	{:else}
+		<div>
+			<ListeningPeriodControl bind:period={() => timeFilter, selectPeriod}>
+				<h2 id="rating-distribution-heading" class="pe-28 text-sm font-semibold sm:text-base lg:pe-0">
+					Rating distribution
+				</h2>
+			</ListeningPeriodControl>
+			<RatingDistributionChart distribution={stats.distribution} period={timeFilter} />
+		</div>
+
+		<dl class="mt-6 grid grid-cols-2 gap-2.5 tabular-nums sm:gap-4 lg:mt-9">
+			{#each [{ label: 'Albums listened', value: stats.listened, icon: Headphones, tone: 'text-(--more-primary)' }, { label: 'Artists', value: stats.artists, icon: Users, tone: 'text-(--more-stat-artists)' }, { label: 'In queue', value: stats.queued, icon: ListMusic, tone: 'text-(--more-stat-queue)' }, { label: 'Average rating', value: stats.averageRating?.toFixed(1), icon: Star, tone: 'text-(--more-stat-rating)', unit: '/5' }] as { label, value, icon: Icon, tone, unit } (label)}
+				<div
+					class={[
+						'flex min-w-0 flex-col justify-between gap-2 rounded-xl bg-(--more-button-bg)/55 p-3 sm:gap-3 sm:p-4',
+						tone,
+					]}
+				>
+					<dt
+						class="flex items-center gap-1.5 text-xs leading-tight font-medium text-(--more-muted) sm:text-sm"
+					>
+						<Icon size={15} class={['shrink-0', tone]} aria-hidden="true" />
+						{label}
+					</dt>
+					<dd class="text-2xl leading-none font-semibold tracking-tight wrap-anywhere sm:text-3xl">
+						{value ?? '—'}{#if unit && value !== undefined}<span
+								class="text-sm font-medium tracking-normal text-(--more-muted)">{unit}</span
+							>{/if}
+					</dd>
 				</div>
 			{/each}
-		</div>
-	{:else}
-		<div class="grid gap-3 lg:grid-cols-2">
-			<div class="grid grid-cols-2 gap-3 lg:order-2">
-				<StatCard value={stats.listened} label="Albums listened" icon={HeadphonesIcon} class="h-full" />
-				<StatCard
-					value={stats.artists}
-					label="Artists explored"
-					icon={ArtistIcon}
-					tone="secondary"
-					class="h-full"
-				/>
-				<StatCard value={stats.queued} label="Albums queued" icon={AlbumIcon} tone="accent" class="h-full" />
-				<StatCard
-					value={stats.averageRating === null ? '—' : stats.averageRating.toFixed(1)}
-					label="Avg. rating"
-					icon={StarIcon}
-					color={ratingColor(stats.averageRating)}
-					class="h-full"
-				/>
-			</div>
-
-			<div class="lg:order-1">
-				<RatingDistributionChart distribution={stats.distribution} />
-			</div>
-		</div>
+		</dl>
 	{/if}
 </section>

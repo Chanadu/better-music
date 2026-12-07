@@ -38,3 +38,4 @@ const createSafeStorage = (getStorage: () => Storage) => {
 };
 
 export const persistentStorage = createSafeStorage(() => localStorage);
+export const sessionStorageSafe = createSafeStorage(() => sessionStorage);

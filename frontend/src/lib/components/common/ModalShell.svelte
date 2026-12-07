@@ -4,6 +4,7 @@
 	let {
 		dialog = $bindable(),
 		class: className = '',
+		labelledBy,
 		backdropDisabled = false,
 		onclose,
 		oncancel,
@@ -11,6 +12,7 @@
 	}: {
 		dialog?: HTMLDialogElement;
 		class?: string;
+		labelledBy?: string;
 		backdropDisabled?: boolean;
 		onclose?: (event: Event) => void;
 		oncancel?: (event: Event) => void;
@@ -18,7 +20,7 @@
 	} = $props();
 </script>
 
-<dialog class="modal" bind:this={dialog} {onclose} {oncancel}>
+<dialog class="modal" bind:this={dialog} aria-labelledby={labelledBy} {onclose} {oncancel}>
 	<div class={`modal-box max-h-[calc(100dvh-2rem)] ${className}`}>
 		{@render children()}
 	</div>

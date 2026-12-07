@@ -1,5 +1,5 @@
 <script lang="ts">
-	import DownloadIcon from '$lib/components/icons/DownloadIcon.svelte';
+	import { Upload } from '@lucide/svelte';
 	import { ApiError } from '$lib/scripts/api';
 	import { getCurrentUserId } from '$lib/scripts/auth';
 	import { downloadLibraryExport } from '$lib/scripts/library-export';
@@ -7,13 +7,13 @@
 	type ExportState = 'idle' | 'exporting' | 'success' | 'error';
 
 	let exportState = $state<ExportState>('idle');
-	let feedback = $state('Download your library, ratings, notes, and listening dates.');
+	let feedback = $state('');
 
 	async function exportLibrary() {
 		if (exportState === 'exporting') return;
 
 		exportState = 'exporting';
-		feedback = 'Preparing your library, including queued changes...';
+		feedback = '';
 
 		try {
 			const filename = await downloadLibraryExport();
@@ -32,32 +32,23 @@
 	}
 </script>
 
-<div class="flex items-center gap-4 p-4 sm:p-5">
-	<div class="bg-accent text-accent-content flex size-11 shrink-0 items-center justify-center rounded-full">
-		<DownloadIcon class="size-5" />
-	</div>
-	<div class="min-w-0 flex-1">
-		<h3 class="font-bold">Export library</h3>
-		<p
-			class="text-base-content/55 text-sm"
-			class:text-error={exportState === 'error'}
-			role={exportState === 'error' ? 'alert' : undefined}
-			aria-live="polite"
-		>
-			{feedback}
-		</p>
-	</div>
+<div class="min-w-0">
 	<button
 		type="button"
-		class="btn hover-lift btn-accent btn-md shrink-0 gap-2 rounded-full shadow-sm"
+		class="more-inline-action min-h-11 w-full gap-2 leading-tight"
 		disabled={exportState === 'exporting'}
 		onclick={exportLibrary}
 	>
-		{#if exportState === 'exporting'}
-			<span class="loading loading-sm" aria-hidden="true"></span>
-		{:else}
-			<DownloadIcon class="size-4" />
-		{/if}
-		{exportState === 'exporting' ? 'Preparing...' : 'Export JSON'}
+		<Upload size={16} class="shrink-0" aria-hidden="true" />
+		<span>{exportState === 'exporting' ? 'Preparing…' : 'Export library'}</span>
 	</button>
+	{#if feedback}
+		<p
+			class="mt-2 text-sm wrap-anywhere text-(--more-muted)"
+			class:text-error={exportState === 'error'}
+			role={exportState === 'error' ? 'alert' : 'status'}
+		>
+			{feedback}
+		</p>
+	{/if}
 </div>

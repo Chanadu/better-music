@@ -21,7 +21,7 @@
 	aria-label="Listening history"
 	{@attach remove.attach}
 	class={[
-		'@container relative isolate border-t border-(--bm-text)/25 sm:pt-1 @min-[44rem]:pt-2',
+		'@container relative isolate border-t border-(--bm-text)/25 sm:pt-1 @min-[44rem]:border-t-0 @min-[44rem]:pt-2',
 		separated && 'mt-3 sm:mt-4',
 	]}
 	data-podium-removal={targeted ? 'targeted' : undefined}
