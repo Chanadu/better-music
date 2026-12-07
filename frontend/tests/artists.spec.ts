@@ -27,6 +27,7 @@ test('Artists uses the animated mobile controls and sortable desktop columns', a
 	await page.setViewportSize({ width: 390, height: 1000 });
 	const sortToggle = page.getByRole('button', { name: 'Sort artists', exact: true });
 	const searchToggle = page.getByRole('button', { name: 'Show artist search' });
+	await expect(searchToggle).toBeVisible();
 	const closedSearch = await bounds(searchToggle);
 	await sortToggle.click();
 	await expect(sort.locator('..')).toHaveCSS('transition-duration', '0.2s');
@@ -77,10 +78,13 @@ test('Artists renders a window of rows while searching and sorting the whole lib
 	await expect(last.locator('..')).toHaveAttribute('aria-posinset', '1');
 
 	await page.setViewportSize({ width: 320, height: 844 });
-	await expect(last).toBeInViewport();
 	const pager = page.locator('[data-library-scroll][aria-label="Artists"]');
-	await pager.evaluate((element) => (element.scrollTop = element.scrollHeight));
-	await expect(first).toBeInViewport();
+	await expect(pager.getByRole('link', { name: /^Artist 349/ })).toBeInViewport();
+	// Measuring newly rendered rows can move the bottom of the virtual list.
+	await expect(async () => {
+		await pager.evaluate((element) => (element.scrollTop = element.scrollHeight));
+		await expect(first).toBeInViewport({ timeout: 250 });
+	}).toPass({ timeout: 5000 });
 	await expect(last).toHaveCount(0);
 	expect(await rows.count()).toBeLessThan(35);
 	await expect
