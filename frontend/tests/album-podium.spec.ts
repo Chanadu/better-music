@@ -200,7 +200,9 @@ test('a drag from deep in the list auto-scrolls to the podium without fading the
 	const source = page
 		.getByRole('region', { name: 'Listening history' })
 		.getByRole('link', { name: /Queued test album 30/ });
-	await source.scrollIntoViewIfNeeded();
+	await expect(source).toHaveCount(0);
+	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+	await expect(source).toBeInViewport();
 	const scrollTop = () => page.evaluate(() => window.scrollY);
 	await expect.poll(scrollTop).toBeGreaterThan(500);
 
@@ -212,6 +214,7 @@ test('a drag from deep in the list auto-scrolls to the podium without fading the
 	await expect(preview).toBeVisible();
 	await expect(podium).toHaveCSS('--album-scroll', '0');
 	await expect.poll(scrollTop, { timeout: 10000 }).toBe(0);
+	await expect(source).toBeAttached();
 
 	const target = await bounds(first);
 	await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 12 });

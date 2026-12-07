@@ -1,6 +1,44 @@
 import { expect, test } from '@playwright/test';
 import { albums, bounds, mockLibrary, openAlbums } from './support/library';
 
+test('Albums renders a window of history rows on desktop and mobile', async ({ page }) => {
+	const library = Array.from({ length: 350 }, (_, index) => ({
+		...albums[0],
+		id: `00000000-0000-4000-8000-${(index + 1000).toString().padStart(12, '0')}`,
+		title: `Album ${index.toString().padStart(3, '0')}${index % 3 === 0 ? ' with a title long enough to wrap' : ''}`,
+	}));
+	await mockLibrary(page, library);
+	await page.goto('/albums');
+
+	const history = page.getByRole('region', { name: 'Listening history' });
+	const rows = history.getByRole('link');
+	const first = history.getByRole('link', { name: /^Album 000/ });
+	const last = history.getByRole('link', { name: /^Album 349/ });
+	await history.getByRole('button', { name: /^Sort by Album/ }).click();
+	await expect(first).toBeInViewport();
+	await expect(first.locator('..')).toHaveAttribute('aria-setsize', '350');
+	expect(await rows.count()).toBeLessThan(35);
+
+	await first.focus();
+	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+	await expect(last).toBeInViewport();
+	await expect(first).toBeFocused();
+	await page.keyboard.press('Tab');
+	await expect(history.getByRole('link', { name: /^Album 001/ })).toBeFocused();
+
+	await page.setViewportSize({ width: 320, height: 844 });
+	const pager = page.locator('[data-library-scroll][aria-label="Albums"]');
+	await pager.evaluate((element) => (element.scrollTop = element.scrollHeight));
+	await expect(last).toBeInViewport();
+	await expect(first).toHaveCount(0);
+	expect(await rows.count()).toBeLessThan(35);
+
+	await page.getByRole('button', { name: 'Show album search' }).click();
+	await page.getByRole('searchbox', { name: 'Search albums' }).fill('Album 217');
+	await expect(rows.first()).toContainText('Album 217');
+	await expect(last).toHaveCount(0);
+});
+
 test('mobile sorting uses the header and desktop sorting uses the column headers', async ({ page }) => {
 	await openAlbums(page);
 	const history = page.getByRole('region', { name: 'Listening history' });

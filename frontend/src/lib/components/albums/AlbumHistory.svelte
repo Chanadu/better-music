@@ -2,6 +2,7 @@
 	import { Toast } from 'flowbite-svelte';
 	import LibrarySortRow from '$lib/components/common/LibrarySortRow.svelte';
 	import MediaThumbnail from '$lib/components/common/MediaThumbnail.svelte';
+	import VirtualLibraryList from '$lib/components/common/VirtualLibraryList.svelte';
 	import {
 		Accessibility,
 		AutoScroller,
@@ -81,6 +82,7 @@
 	});
 
 	let dragSource = $state<'row' | 'podium' | null>(null);
+	let draggedAlbumId = $state<string>();
 	let previewOffset = $state({ x: 0, y: 0 });
 	let hasPodium = $derived(allItems.length > 0 || placement.custom || placement.loadError);
 	let overlap = $derived(hasPodium && items.length > 0 && !placement.loadError);
@@ -131,6 +133,8 @@
 	{sensors}
 	onDragStart={({ operation }) => {
 		dragSource = operation.source?.type === 'featured' ? 'podium' : 'row';
+		const albumId = operation.source?.data.albumId;
+		draggedAlbumId = dragSource === 'row' && typeof albumId === 'string' ? albumId : undefined;
 		const rect = operation.source?.element?.getBoundingClientRect();
 		if (rect) {
 			const { x, y } = operation.position.current;
@@ -141,6 +145,7 @@
 	onDragEnd={({ canceled, operation }) => {
 		stopAutoScroll();
 		dragSource = null;
+		draggedAlbumId = undefined;
 
 		const albumId = operation.source?.data.albumId;
 
@@ -243,11 +248,16 @@
 					bind:reversed
 				/>
 
-				<ul role="list" class="divide-y divide-(--bm-text)/15 border-b border-(--bm-text)/15">
-					{#each items as { album, artist } (album.id)}
+				<VirtualLibraryList
+					{items}
+					itemKey={({ album }) => album.id}
+					estimatedRowHeight={81}
+					draggedId={draggedAlbumId}
+				>
+					{#snippet row({ album, artist })}
 						<AlbumHistoryRow {album} {artist} disabled={placement.disabled} change={placement.change} />
-					{/each}
-				</ul>
+					{/snippet}
+				</VirtualLibraryList>
 			</AlbumHistoryDropZone>
 		{/if}
 	</div>
