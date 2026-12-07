@@ -147,10 +147,20 @@ test('mobile Listen stacks the panes, shares the next pick with Home, and reuses
 	expect(date.x + date.width).toBeLessThan(320);
 
 	await page.getByRole('button', { name: 'Sort queue' }).click();
-	await page
-		.getByRole('group', { name: 'Queue sorting' })
-		.getByRole('button', { name: 'Sort by Album', exact: true })
-		.click();
+	const sortRow = page.getByRole('group', { name: 'Queue sorting' });
+	const searchToggle = page.getByRole('button', { name: 'Show queue search' });
+	await expect
+		.poll(async () => {
+			const searchBox = await bounds(searchToggle);
+			return (await bounds(sortRow.locator('..'))).x - (searchBox.x + searchBox.width);
+		})
+		.toBeCloseTo(4);
+
+	const activeSort = sortRow.getByRole('button', { pressed: true });
+	const sortLabel = await bounds(activeSort.getByText('Added', { exact: true }));
+	const sortArrow = await bounds(activeSort.locator('svg'));
+	expect(sortArrow.x - (sortLabel.x + sortLabel.width)).toBeGreaterThanOrEqual(3.9);
+	await sortRow.getByRole('button', { name: 'Sort by Album', exact: true }).click();
 	await expect(rows.first()).toContainText('First Album');
 	await page.getByRole('button', { name: 'Close queue sorting' }).click();
 

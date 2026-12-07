@@ -132,7 +132,7 @@
 		<div
 			class={[
 				'absolute inset-y-0 inset-e-0 transition-[width] duration-200 ease-out motion-reduce:transition-none @min-[44rem]:hidden',
-				sortOpen ? 'w-[calc(100%-2.75rem)]' : 'w-11',
+				sortOpen ? 'w-[calc(100%-3rem)]' : 'w-11',
 			]}
 		>
 			<div

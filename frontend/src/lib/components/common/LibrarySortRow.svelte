@@ -35,7 +35,7 @@
 			layout,
 			'hidden border-b border-(--bm-text)/25 px-1 pb-2 text-sm font-semibold text-(--bm-text-muted) @min-[44rem]:grid',
 		]
-	:	'grid h-full min-w-0 auto-cols-fr grid-flow-col items-stretch gap-px py-1 ps-1'}
+	:	'grid h-full min-w-0 auto-cols-fr grid-flow-col items-stretch gap-0.5 p-1 @min-[25rem]:gap-1'}
 >
 	{#each columns as column (column.value)}
 		{@const active = sort === column.value}
@@ -52,7 +52,7 @@
 					active && 'text-(--bm-primary)',
 				]
 			:	[
-					'flex min-w-0 cursor-pointer items-center justify-center gap-0.5 rounded-md text-[0.6875rem] font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--bm-accent) motion-reduce:transition-none @min-[25rem]:text-xs',
+					'flex min-w-0 cursor-pointer items-center justify-center gap-1 rounded-md text-[0.6875rem] font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--bm-accent) motion-reduce:transition-none @min-[25rem]:gap-1.5 @min-[25rem]:text-xs',
 					active ?
 						'bg-(--bm-primary) text-(--bm-primary-text)'
 					:	'text-(--bm-text-muted) hover:text-(--bm-text)',
