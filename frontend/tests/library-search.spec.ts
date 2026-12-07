@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { albums, openAlbums } from './support/library';
+import { albums, bounds, mockLibrary, openAlbums } from './support/library';
+
+const queueAlbums = albums.slice(0, 2).map((album, index) => ({
+	...album,
+	listened: false,
+	listened_at: null,
+	rating: null,
+	created_at: `2026-01-0${index + 1}T12:00:00Z`,
+}));
 
 test('library search ranks matches offline and restores the selected sort', async ({ page, context }) => {
 	await openAlbums(page, [
@@ -26,10 +34,11 @@ test('library search ranks matches offline and restores the selected sort', asyn
 	await expect(page.getByText('Test Artist', { exact: true })).toBeVisible();
 
 	await page.goto('/listen');
-	const queueSearch = page.getByPlaceholder('album name...');
-	await expect(page.getByRole('link', { name: 'View Queued Record' })).toBeVisible();
+	const queueSearch = page.getByRole('searchbox', { name: 'Search queue' });
+	const queueResult = page.getByRole('region', { name: 'Queue' }).getByRole('link', { name: 'View Queued Record' });
+	await expect(queueResult).toBeVisible();
 	await queueSearch.fill('Queud Recrd');
-	await expect(page.getByRole('link', { name: 'View Queued Record' })).toBeVisible();
+	await expect(queueResult).toBeVisible();
 
 	await page.goto('/albums');
 	await expect(rows).toHaveCount(4);
@@ -48,4 +57,111 @@ test('library search ranks matches offline and restores the selected sort', asyn
 	await search.fill('   ');
 	await expect(rows).toHaveCount(4);
 	await expect(rows.first()).toContainText('First Album');
+});
+
+test('desktop Listen places Next up left of the sortable queue and opens album details from a row', async ({
+	page,
+}) => {
+	await mockLibrary(page, queueAlbums);
+	await page.route('**/api/sync/albums/push', (route) => route.fulfill({ json: [] }));
+	await page.goto('/listen');
+
+	const queue = page.getByRole('list', { name: 'Listening queue' });
+	const rows = queue.getByRole('listitem');
+	await expect(rows).toHaveCount(2);
+	const nextUp = await bounds(page.getByRole('region', { name: 'Next up' }));
+	const queueColumn = await bounds(page.getByRole('region', { name: 'Queue' }));
+	expect(nextUp.x + nextUp.width).toBeLessThan(queueColumn.x);
+	expect(nextUp.y).toBeCloseTo(queueColumn.y);
+	await expect(rows.first()).toContainText('Second Album');
+	await page.getByRole('button', { name: /^Sort by Added on/ }).click();
+	await expect(rows.first()).toContainText('First Album');
+	await page.reload();
+	await expect(rows.first()).toContainText('First Album');
+
+	await expect(
+		page.getByRole('region', { name: 'Next up' }).getByRole('button', { name: 'Mark as listened' }),
+	).toBeEnabled();
+	await expect(queue.getByRole('button')).toHaveCount(0);
+	await rows.first().getByRole('link', { name: 'View First Album' }).click();
+	await page.getByRole('button', { name: 'Add rating' }).click();
+	const dialog = page.getByRole('dialog');
+	await expect(dialog.getByRole('heading', { name: 'Edit Album' })).toBeVisible();
+	await dialog.getByRole('button', { name: 'Save changes' }).click();
+	await expect(dialog).not.toBeVisible();
+	await page.getByRole('link', { name: 'Go back' }).click();
+	await expect(rows).toHaveCount(1);
+	await expect(rows.first()).toContainText('Second Album');
+});
+
+test('desktop Listen keeps Next up visible while the page scrolls the queue', async ({ page }) => {
+	const longQueue = Array.from({ length: 30 }, (_, index) => ({
+		...queueAlbums[0],
+		id: `00000000-0000-4000-8000-000000001${String(index).padStart(3, '0')}`,
+		title: `Queued album ${index + 1}`,
+	}));
+	await mockLibrary(page, longQueue);
+	await page.goto('/listen');
+
+	const nextUp = page.getByRole('region', { name: 'Next up' });
+	const rows = page.getByRole('list', { name: 'Listening queue' }).getByRole('listitem');
+	await expect(rows).toHaveCount(longQueue.length);
+	const start = await bounds(nextUp);
+	const firstRow = await bounds(rows.first());
+	await page.mouse.move(start.x + start.width / 2, start.y + 8);
+	await page.mouse.wheel(0, 400);
+
+	await expect.poll(async () => (await bounds(nextUp)).y).toBeCloseTo(24);
+	await expect.poll(async () => (await bounds(rows.first())).y).toBeLessThan(firstRow.y - 300);
+});
+
+test('mobile Listen stacks the panes, shares the next pick with Home, and reuses expandable controls', async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 320, height: 740 });
+	await mockLibrary(page, queueAlbums);
+	await page.goto('/listen');
+
+	const queue = page.getByRole('list', { name: 'Listening queue' });
+	const rows = queue.getByRole('listitem');
+	await expect(rows).toHaveCount(2);
+	const listen = page.getByRole('region', { name: 'Listen', exact: true });
+	const nextUp = listen.getByRole('region', { name: 'Next up' });
+	const nextBox = await bounds(nextUp);
+	expect(nextBox.y + nextBox.height).toBeLessThan((await bounds(queue)).y);
+	const nextAlbum = nextUp.getByRole('link', { name: /^View / });
+	await expect(nextAlbum).toBeVisible();
+	const initialPick = await nextAlbum.getAttribute('aria-label');
+	await nextUp.getByRole('button', { name: 'Shuffle' }).click();
+	await expect(nextAlbum).not.toHaveAttribute('aria-label', initialPick!);
+	const newPick = await nextAlbum.getAttribute('aria-label');
+	const dock = page.getByRole('navigation', { name: 'Library' });
+	await dock.getByRole('link', { name: 'Home' }).click();
+	const home = page.getByRole('region', { name: 'Home', exact: true });
+	await expect(home.getByRole('region', { name: 'Next up' }).getByRole('link', { name: newPick! })).toBeVisible();
+	await dock.getByRole('link', { name: 'Listen' }).click();
+
+	const title = await bounds(rows.first().getByText('Second Album', { exact: true }));
+	const date = await bounds(rows.first().locator('time'));
+	expect(title.x + title.width).toBeLessThan(date.x);
+	expect(date.x + date.width).toBeLessThan(320);
+
+	await page.getByRole('button', { name: 'Sort queue' }).click();
+	await page
+		.getByRole('group', { name: 'Queue sorting' })
+		.getByRole('button', { name: 'Sort by Album', exact: true })
+		.click();
+	await expect(rows.first()).toContainText('First Album');
+	await page.getByRole('button', { name: 'Close queue sorting' }).click();
+
+	await page.getByRole('button', { name: 'Show queue search' }).click();
+	const search = page.getByRole('searchbox', { name: 'Search queue' });
+	await expect(search).toBeFocused();
+	await search.fill('zzzzzzzz');
+	await expect(page.getByRole('heading', { name: 'No queued albums found' })).toBeVisible();
+	await page.getByRole('button', { name: 'Clear search' }).click();
+	await expect(rows.first()).toContainText('First Album');
+
+	await rows.first().locator('time').click();
+	await expect(page).toHaveURL(/\/album\?/);
 });

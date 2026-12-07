@@ -48,6 +48,7 @@ test('mobile sorting uses the header and desktop sorting uses the column headers
 
 	await page.setViewportSize({ width: 390, height: 1000 });
 	const search = page.getByRole('button', { name: 'Show album search' });
+	await expect(search).toBeVisible();
 	const closedSearch = await bounds(search);
 	const closedSort = await bounds(sort);
 	await sort.click();
@@ -56,7 +57,12 @@ test('mobile sorting uses the header and desktop sorting uses the column headers
 	const openSort = page.getByRole('button', { name: 'Close album sorting' });
 	await expect.poll(async () => (await bounds(openSort)).x).toBeLessThan(closedSort.x - 200);
 	const tray = group.locator('..');
-	expect((await bounds(tray)).x + (await bounds(tray)).width).toBeCloseTo(closedSort.x + closedSort.width);
+	await expect
+		.poll(async () => {
+			const box = await bounds(tray);
+			return box.x + box.width;
+		})
+		.toBeCloseTo(closedSort.x + closedSort.width);
 	await expect.poll(async () => (await bounds(search)).x).toBeLessThan(closedSearch.x - 100);
 	await expect
 		.poll(async () => {

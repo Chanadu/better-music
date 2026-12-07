@@ -5,12 +5,14 @@
 	import SpotifyIcon from '../icons/SpotifyIcon.svelte';
 
 	let {
+		compact = false,
 		canShuffle,
 		canMarkListened,
 		spotifyId,
 		onshuffle,
 		onlistened,
 	}: {
+		compact?: boolean;
 		canShuffle: boolean;
 		canMarkListened: boolean;
 		spotifyId?: string;
@@ -31,8 +33,9 @@
 
 <div
 	class={[
-		'contents lg:col-span-2 lg:row-start-2 lg:grid lg:gap-2',
-		spotifyUrl ? 'lg:grid-cols-[minmax(0,1.4fr)_minmax(0,2fr)]' : 'lg:grid-cols-2',
+		'contents lg:grid lg:gap-2',
+		compact ? 'lg:grid-cols-1' : 'lg:col-span-2 lg:row-start-2',
+		!compact && (spotifyUrl ? 'lg:grid-cols-[minmax(0,1.4fr)_minmax(0,2fr)]' : 'lg:grid-cols-2'),
 	]}
 >
 	<Button
@@ -46,7 +49,10 @@
 	</Button>
 
 	<div
-		class="col-start-2 row-start-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,4.75rem),1fr))] gap-2 self-end lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none lg:row-start-auto lg:self-auto"
+		class={[
+			'col-start-2 row-start-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,4.75rem),1fr))] gap-2 self-end lg:row-start-auto lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none lg:self-auto',
+			compact && 'lg:col-start-1',
+		]}
 	>
 		<Button {...secondaryButton} onclick={onshuffle} disabled={!canShuffle}>
 			<Shuffle size={16} aria-hidden="true" />

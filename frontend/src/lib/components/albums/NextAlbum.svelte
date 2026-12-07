@@ -1,3 +1,9 @@
+<script module lang="ts">
+	import { writable } from 'svelte/store';
+
+	const selectionVersion = writable(0);
+</script>
+
 <script lang="ts">
 	import RecordSyncBadge from '$lib/components/common/RecordSyncBadge.svelte';
 	import { Button, Spinner } from 'flowbite-svelte';
@@ -17,6 +23,8 @@
 	import type { EntityId } from '$lib/scripts/types';
 	import { persistentStorage } from '$lib/scripts/storage';
 
+	let { compact = false }: { compact?: boolean } = $props();
+	const headingId = $props.id();
 	let selectedId = $state<EntityId>();
 	const returnUrl = useReturnUrl();
 	let storageKey = $state<string | null>();
@@ -30,7 +38,10 @@
 	function shuffle() {
 		const alternatives = unlistened.filter((item) => item.id !== selectedId);
 		selectedId = alternatives[Math.floor(Math.random() * alternatives.length)]?.id;
-		if (storageKey && selectedId) persistentStorage.set(storageKey, selectedId);
+		if (storageKey && selectedId) {
+			persistentStorage.set(storageKey, selectedId);
+			selectionVersion.update((version) => version + 1);
+		}
 	}
 
 	function syncSelection() {
@@ -49,7 +60,10 @@
 		}
 	}
 
-	$effect(syncSelection);
+	$effect(() => {
+		$selectionVersion;
+		syncSelection();
+	});
 
 	async function load() {
 		error = '';
@@ -63,7 +77,7 @@
 	onMount(() => {
 		const userId = getCurrentUserId();
 		storageKey = userId ? `bettermusic:next-album:${userId}` : null;
-		void load();
+		if (!$database) void load();
 	});
 </script>
 
@@ -73,15 +87,20 @@
 	}}
 />
 
-<section aria-labelledby="next-up-heading">
-	<h2 id="next-up-heading" class="mb-4 text-2xl font-semibold">Next up</h2>
+<section aria-labelledby={headingId} class="min-w-0">
+	<h2 id={headingId} class={['text-2xl font-semibold', compact ? 'mb-3' : 'mb-4']}>Next up</h2>
 
 	{#if album}
-		<div class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 lg:gap-x-6">
+		<div class={['grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 lg:gap-x-6', compact && 'lg:grid-cols-1']}>
 			<a
 				href={withReturnTo(`/album?id=${album.id}&artist_id=${album.artist_id}`, returnUrl())}
 				aria-label={`View ${album.title}`}
-				class="row-span-2 w-[min(40vw,12rem)] self-center rounded-lg lg:row-span-1 lg:w-[clamp(11rem,17vw,16rem)]"
+				class={[
+					'row-span-2 self-center rounded-lg lg:row-span-1',
+					compact ?
+						'w-[min(34vw,9rem)] lg:w-full lg:max-w-72'
+					:	'w-[min(40vw,12rem)] lg:w-[clamp(11rem,17vw,16rem)]',
+				]}
 			>
 				<MediaThumbnail variant="card" imageUrl={album.cover_url ?? ''} label={album.title} />
 			</a>
@@ -97,6 +116,7 @@
 				{/if}
 			</div>
 			<AlbumActions
+				{compact}
 				canShuffle={unlistened.length > 1}
 				canMarkListened={Boolean(artist)}
 				spotifyId={album.spotify_id ?? undefined}

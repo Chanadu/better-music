@@ -5,7 +5,8 @@
 		defaultRangeExtractor,
 		type Range,
 	} from '@tanstack/svelte-virtual';
-	import { untrack, type Snippet } from 'svelte';
+	import { getContext, untrack, type Snippet } from 'svelte';
+	import { libraryScrollContext, type LibraryScrollPosition } from '$lib/scripts/library-scroll';
 
 	let {
 		items,
@@ -24,6 +25,9 @@
 	let scrollMargin = $state(0);
 	let width = $state(0);
 	let focusedId = $state<string>();
+	const position = getContext<LibraryScrollPosition | undefined>(libraryScrollContext);
+	const savedMeasurements = position?.measurements;
+	let measuredWidth = 0;
 
 	const initialOptions = { count: 0, estimateSize: () => estimatedRowHeight, overscan: 6, enabled: false };
 	const elementVirtualizer = createVirtualizer<HTMLElement, HTMLLIElement>({
@@ -62,6 +66,7 @@
 		return () => {
 			observer.disconnect();
 			window.removeEventListener('resize', updateGeometry);
+			if (position) position.measurements = { width, rows: $elementVirtualizer.takeSnapshot() };
 		};
 	}
 
@@ -94,13 +99,20 @@
 		const ready = width > 0;
 
 		untrack(() => {
-			$elementVirtualizer.setOptions({ ...options, enabled: ready && inPager });
+			$elementVirtualizer.setOptions({
+				...options,
+				enabled: ready && inPager,
+				initialMeasurementsCache: savedMeasurements?.width === width ? savedMeasurements.rows : [],
+			});
 			$windowVirtualizer.setOptions({ ...options, enabled: ready && !inPager });
 		});
 	});
 
 	$effect(() => {
 		if (width === 0) return;
+		const previousWidth = measuredWidth;
+		measuredWidth = width;
+		if (previousWidth === 0) return;
 
 		untrack(() => {
 			const virtualizer = currentVirtualizer();

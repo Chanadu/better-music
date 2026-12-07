@@ -10,6 +10,7 @@
 		reversed = $bindable(),
 		title,
 		itemName,
+		collectionName,
 		columns,
 		actions,
 	}: {
@@ -18,11 +19,13 @@
 		reversed: boolean;
 		title: string;
 		itemName: string;
+		collectionName?: string;
 		columns: readonly SortColumn<T>[];
 		actions?: Snippet;
 	} = $props();
 
-	const searchLabel = $derived(`Search ${title.toLowerCase()}`);
+	const collection = $derived(collectionName ?? title.toLowerCase());
+	const searchLabel = $derived(`Search ${collection}`);
 	const sortingLabel = $derived(`${itemName[0].toUpperCase()}${itemName.slice(1)} sorting`);
 
 	let searchOpen = $state(false);
@@ -146,7 +149,7 @@
 			<button
 				type="button"
 				bind:this={sortButton}
-				aria-label={sortOpen ? `Close ${itemName} sorting` : `Sort ${title.toLowerCase()}`}
+				aria-label={sortOpen ? `Close ${itemName} sorting` : `Sort ${collection}`}
 				aria-expanded={sortOpen}
 				aria-controls={sortRowId}
 				onclick={toggleSort}

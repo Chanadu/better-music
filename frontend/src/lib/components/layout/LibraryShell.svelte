@@ -3,6 +3,7 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import { tabIndex, type TabHref } from '$lib/scripts/library-navigation';
+	import type { LibraryScrollPositions } from '$lib/scripts/library-scroll';
 	import LibraryPager from './LibraryPager.svelte';
 	import StorageErrorAlert from '$lib/components/common/StorageErrorAlert.svelte';
 	import LibraryNavigation from '$lib/components/navigation/LibraryNavigation.svelte';
@@ -19,7 +20,7 @@
 	const desktop = new MediaQuery('(min-width: 64rem)');
 	let usePager = $derived(!desktop.current && tabIndex(page.url.pathname) >= 0);
 	let dockPreview = $state<TabHref>();
-	const positions: Partial<Record<TabHref, number>> = {};
+	const positions: LibraryScrollPositions = {};
 	let queries = $state<Record<TabHref, string>>({
 		'/': '',
 		'/albums': '',

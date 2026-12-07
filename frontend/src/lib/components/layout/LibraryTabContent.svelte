@@ -8,6 +8,7 @@
 	import HomePage from './HomePage.svelte';
 	import { tabReturnUrlContext } from '$lib/scripts/navigation';
 	import type { TabHref } from '$lib/scripts/library-navigation';
+	import { libraryScrollContext, type LibraryScrollPositions } from '$lib/scripts/library-scroll';
 
 	let {
 		href,
@@ -18,7 +19,7 @@
 	}: {
 		href: TabHref;
 		label: string;
-		positions: Partial<Record<TabHref, number>>;
+		positions: LibraryScrollPositions;
 		active: boolean;
 		query: string;
 	} = $props();
@@ -26,9 +27,11 @@
 		tabReturnUrlContext,
 		untrack(() => new URL(href, page.url.origin)),
 	);
+	const position = untrack(() => (positions[href] ??= { top: 0 }));
+	setContext(libraryScrollContext, position);
 
 	function rememberScroll(node: HTMLElement) {
-		const initial = positions[href] ?? 0;
+		const initial = position.top;
 		let restored = initial === 0;
 		let destroyed = false;
 		// Wait until the local library is rendered before restoring a nonzero position.
@@ -44,7 +47,7 @@
 					unsubscribe();
 				});
 		function save() {
-			if (restored) positions[href] = node.scrollTop;
+			if (restored) position.top = node.scrollTop;
 		}
 		function reset(event: Event) {
 			if (

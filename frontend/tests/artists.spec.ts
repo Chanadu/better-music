@@ -77,6 +77,10 @@ test('Artists renders a window of rows while searching and sorting the whole lib
 	await expect(last).toBeInViewport();
 	await expect(last.locator('..')).toHaveAttribute('aria-posinset', '1');
 
+	// Make the measured mobile row heights differ from the virtualizer's estimate.
+	await page.addStyleTag({
+		content: '[data-library-scroll][aria-label="Artists"] li[data-index] { min-height: 120px; }',
+	});
 	await page.setViewportSize({ width: 320, height: 844 });
 	const pager = page.locator('[data-library-scroll][aria-label="Artists"]');
 	await expect(pager.getByRole('link', { name: /^Artist 349/ })).toBeInViewport();

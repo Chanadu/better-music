@@ -1,11 +1,13 @@
 <script lang="ts">
+	import { Headphones, LibraryBig, SearchX } from '@lucide/svelte';
 	import { database } from '$lib/scripts/database';
 	import { untrack } from 'svelte';
-	import SortControls from '$lib/components/common/SortControls.svelte';
+	import { createLibrarySearch } from '$lib/scripts/library-search';
 	import { useSortPreference } from '$lib/scripts/sort-preferences.svelte';
-	import SearchBar from '../common/SearchBar.svelte';
-	import AlbumGrid from './AlbumGrid.svelte';
-	import { historyColumns } from './album-history-sort';
+	import AlbumHistory from './AlbumHistory.svelte';
+	import AlbumQueue from './AlbumQueue.svelte';
+	import { historyColumns, queueColumns, sortAlbums } from './album-sort';
+	import NextAlbum from './NextAlbum.svelte';
 	import LibraryPageHeader from '../common/LibraryPageHeader.svelte';
 	import CreateFab from '../create/CreateFab.svelte';
 
@@ -15,60 +17,96 @@
 		showCreate = true,
 	}: { mode: 'listened' | 'unlistened'; query?: string; showCreate?: boolean } = $props();
 
-	const queueOptions = [
-		{ label: 'Album', value: 'album' },
-		{ label: 'Artist', value: 'artist' },
-		{ label: 'Added', value: 'added' },
-	] as const;
-	const initialMode = untrack(() => mode);
+	const queueHeading = $props.id();
 
-	let listened = $derived(mode === 'listened');
-	let allItems = $derived.by(() => {
+	const listened = $derived(mode === 'listened');
+	const columns = $derived(listened ? historyColumns : queueColumns);
+	const allItems = $derived.by(() => {
 		if (!$database) return [];
 
 		const artists = new Map($database.artists.map((artist) => [artist.id, artist.name]));
 		return $database.albums
-			.filter((album) => album.listened === (mode === 'listened'))
+			.filter((album) => album.listened === listened)
 			.map((album) => ({ album, artist: artists.get(album.artist_id) }));
 	});
 
-	let sorting = useSortPreference(
-		() => `bettermusic:sort:${mode === 'listened' ? 'albums' : 'listen'}`,
-		(initialMode === 'listened' ? historyColumns : queueOptions).map((option) => option.value),
-		{ sort: initialMode === 'listened' ? 'listened' : 'added', reversed: false },
+	const sorting = useSortPreference(
+		() => `bettermusic:sort:${listened ? 'albums' : 'listen'}`,
+		untrack(() => columns.map((column) => column.value)),
+		{ sort: untrack(() => (listened ? 'listened' : 'added')), reversed: false },
+	);
+
+	const search = $derived(query.trim());
+	const searchAlbums = $derived(createLibrarySearch(allItems, ['album.title', 'artist']));
+	const items = $derived(
+		search ? searchAlbums(search) : sortAlbums(allItems.slice(), sorting.sort, sorting.reversed),
 	);
 </script>
 
-{#if listened}
-	<div class="@container mx-auto max-w-6xl bg-(--bm-canvas) py-4 text-(--bm-text) lg:py-6">
-		<LibraryPageHeader
-			title="Albums"
-			itemName="album"
-			columns={historyColumns}
-			bind:query
-			bind:sort={sorting.sort}
-			bind:reversed={sorting.reversed}
-		>
-			{#snippet actions()}
-				{#if showCreate}<CreateFab type="album" inline />{/if}
-			{/snippet}
-		</LibraryPageHeader>
-		<AlbumGrid {mode} {allItems} bind:query bind:sort={sorting.sort} bind:reversed={sorting.reversed} />
-	</div>
-{:else}
-	<div class="navbar gap-2">
-		<SearchBar placeholder="album name..." bind:value={query} />
-
-		<div class="pt-3">
-			<SortControls
-				options={queueOptions}
-				bind:sort={sorting.sort}
-				bind:reversed={sorting.reversed}
-				name="album-sort-unlistened"
-			/>
+{#snippet collectionStatus()}
+	{#if !$database}
+		<p class="py-6 text-sm text-(--bm-text-muted)" role="status">Loading albums…</p>
+	{:else if !items.length}
+		<div class="mx-auto grid max-w-sm justify-items-center gap-3 px-4 py-16 text-center" aria-live="polite">
+			{#if search}
+				<SearchX size={42} class="text-(--bm-accent)" aria-hidden="true" />
+				<h2 class="text-xl font-semibold">{listened ? 'No albums found' : 'No queued albums found'}</h2>
+				<p class="text-sm wrap-anywhere text-(--bm-text-muted)">No albums match “{search}”.</p>
+				<button
+					type="button"
+					onclick={() => (query = '')}
+					class="min-h-11 cursor-pointer rounded-lg px-4 text-sm font-semibold text-(--bm-primary) hover:bg-(--bm-secondary) focus-visible:outline-2 focus-visible:outline-(--bm-accent)"
+				>
+					Clear search
+				</button>
+			{:else if listened}
+				<LibraryBig size={42} class="text-(--bm-accent)" aria-hidden="true" />
+				<h2 class="text-xl font-semibold">No listened albums yet</h2>
+				<p class="text-sm text-(--bm-text-muted)">Add an album you’ve listened to to start your history.</p>
+				<div class="@min-[44rem]:hidden"><CreateFab type="album" inline /></div>
+			{:else}
+				<Headphones size={48} class="text-(--bm-accent)" aria-hidden="true" />
+				<h2 class="text-xl font-semibold">Nothing in your queue</h2>
+				<p class="text-sm text-(--bm-text-muted)">Add an album to listen to later.</p>
+			{/if}
 		</div>
-	</div>
+	{/if}
+{/snippet}
 
-	<AlbumGrid {mode} {allItems} {query} sort={sorting.sort} reversed={sorting.reversed} />
-	{#if showCreate}<CreateFab type="album" />{/if}
-{/if}
+<div class="@container mx-auto max-w-6xl bg-(--bm-canvas) py-4 text-(--bm-text) lg:py-6">
+	<LibraryPageHeader
+		title={listened ? 'Albums' : 'Listen'}
+		itemName={listened ? 'album' : 'queue'}
+		collectionName={listened ? undefined : 'queue'}
+		{columns}
+		bind:query
+		bind:sort={sorting.sort}
+		bind:reversed={sorting.reversed}
+	>
+		{#snippet actions()}
+			{#if showCreate}<CreateFab type="album" inline />{/if}
+		{/snippet}
+	</LibraryPageHeader>
+	{#if listened}
+		{#if $database}
+			<AlbumHistory {items} {allItems} bind:sort={sorting.sort} bind:reversed={sorting.reversed} />
+		{/if}
+		{@render collectionStatus()}
+	{:else}
+		{@const showNext = !$database || allItems.length > 0}
+		<div class={['grid items-start gap-6', showNext && 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-8']}>
+			{#if showNext}
+				<div class="min-w-0 lg:sticky lg:top-6">
+					<NextAlbum compact />
+				</div>
+			{/if}
+			<section aria-labelledby={queueHeading} class="min-w-0">
+				<h2 id={queueHeading} class="mb-3 text-2xl font-semibold">Queue</h2>
+				{#if items.length}
+					<AlbumQueue {items} bind:sort={sorting.sort} bind:reversed={sorting.reversed} />
+				{/if}
+				{@render collectionStatus()}
+			</section>
+		</div>
+	{/if}
+</div>

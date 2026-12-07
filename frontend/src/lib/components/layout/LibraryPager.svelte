@@ -7,6 +7,7 @@
 	import CreateFab from '$lib/components/create/CreateFab.svelte';
 	import { database } from '$lib/scripts/database';
 	import { destinations, tabIndex, type TabHref } from '$lib/scripts/library-navigation';
+	import type { LibraryScrollPositions } from '$lib/scripts/library-scroll';
 	import LibraryTabContent from './LibraryTabContent.svelte';
 
 	let {
@@ -14,7 +15,7 @@
 		queries = $bindable(),
 		onpreview,
 	}: {
-		positions: Partial<Record<TabHref, number>>;
+		positions: LibraryScrollPositions;
 		queries: Record<TabHref, string>;
 		onpreview: (href: TabHref | undefined) => void;
 	} = $props();
@@ -176,5 +177,5 @@
 {#if selectedIndex === 2}
 	<CreateFab type="artist" slate />
 {:else if selectedIndex === 3 || (selectedIndex === 1 && (!$database || $database.albums.some((album) => album.listened)))}
-	<CreateFab type="album" slate={selectedIndex === 1} />
+	<CreateFab type="album" slate />
 {/if}

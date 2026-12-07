@@ -16,7 +16,7 @@
 	import { useAlbumPodium, type PodiumAlbum } from '$lib/scripts/album-podium.svelte';
 	import AlbumHistoryRow, { historyRowLayout } from './AlbumHistoryRow.svelte';
 	import AlbumPodium from './AlbumPodium.svelte';
-	import { historyColumns, type HistorySort } from './album-history-sort';
+	import { historyColumns, type AlbumSort } from './album-sort';
 	import AlbumHistoryDropZone from './AlbumHistoryDropZone.svelte';
 
 	let {
@@ -27,7 +27,7 @@
 	}: {
 		items: PodiumAlbum[];
 		allItems: PodiumAlbum[];
-		sort: HistorySort | 'added';
+		sort: AlbumSort;
 		reversed: boolean;
 	} = $props();
 
