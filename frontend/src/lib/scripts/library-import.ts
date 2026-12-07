@@ -1,10 +1,14 @@
 import { albumsLibrary, artistsLibrary, getDatabaseData } from './database';
-import { getCurrentUserId, getSessionGeneration } from './auth';
-import type { ExportAlbum, ExportArtist } from './library-export';
+import { sessionGuard } from './auth';
+import { LIBRARY_EXPORT_FORMAT_VERSION, type ExportAlbum, type ExportArtist } from './library-export';
 import type { EntityId } from './types';
 import { isAlbumRating, isAlbumYear, isLibraryName } from './library-validation';
 
-type ImportedLibrary = { artists: ExportArtist[]; albums: ExportAlbum[] };
+export type ImportedLibrary = {
+	artists: ExportArtist[];
+	albums: ExportAlbum[];
+	convertsLegacyRatings: boolean;
+};
 
 export function parseLibraryImport(text: string): ImportedLibrary {
 	let data: unknown;
@@ -29,9 +33,14 @@ export function parseLibraryImport(text: string): ImportedLibrary {
 
 	const root = object(data);
 
-	if (root.application !== 'better-music' || root.format_version !== 2) {
-		fail('Choose a Better Music JSON export (format version 2).');
+	const version = root.format_version;
+	if (
+		root.application !== 'better-music' ||
+		(version !== 1 && version !== 2 && version !== LIBRARY_EXPORT_FORMAT_VERSION)
+	) {
+		fail('Choose a Better Music JSON export (format version 1, 2, or 3).');
 	}
+	const legacy = version === 1 || version === 2;
 
 	const library = object(root.library);
 
@@ -129,8 +138,9 @@ export function parseLibraryImport(text: string): ImportedLibrary {
 			fail('Invalid listening status.');
 		}
 
-		if (row.rating != null && (!isAlbumRating(row.rating) || row.rating > 5)) {
-			fail('Ratings must be integers from 1 to 5.');
+		const rating = row.rating;
+		if (rating != null && (!isAlbumRating(rating) || (!legacy && rating > 5))) {
+			fail(`Ratings in format version ${version} must be integers from 1 to ${legacy ? 10 : 5}.`);
 		}
 
 		if (row.year != null && !isAlbumYear(row.year)) {
@@ -157,24 +167,13 @@ export function parseLibraryImport(text: string): ImportedLibrary {
 		};
 	});
 
-	return { artists, albums };
+	return { artists, albums, convertsLegacyRatings: legacy && albums.some(({ rating }) => rating !== null) };
 }
 
-export async function importLibraryJson(text: string): Promise<{ added: number; updated: number }> {
-	const source = parseLibraryImport(text);
-	const userId = getCurrentUserId(),
-		session = getSessionGeneration();
+export async function importLibrary(source: ImportedLibrary): Promise<{ added: number; updated: number }> {
+	const checkSession = sessionGuard();
 	const existing = await getDatabaseData();
-
-	if (userId === null || !existing) {
-		throw new Error('Sign in and load your library before importing.');
-	}
-
-	const checkSession = () => {
-		if (getCurrentUserId() !== userId || getSessionGeneration() !== session) {
-			throw new Error('Your session changed. Please retry the import.');
-		}
-	};
+	if (!existing) throw new Error('Sign in and load your library before importing.');
 
 	const result = { added: 0, updated: 0 };
 	const artists = new Map(existing.artists.map((artist) => [artist.name.toLowerCase(), artist.id]));
@@ -203,22 +202,16 @@ export async function importLibraryJson(text: string): Promise<{ added: number; 
 		for (const album of source.albums) {
 			checkSession();
 			const artistId = mappedIds.get(album.artist_id)!;
-			const { title, cover_url, spotify_id, year, listened, rating, comment, listened_at } = album;
+			const { id: _sourceId, created_at, rating, ...fields } = album;
 			const payload = {
+				...fields,
 				artist_id: artistId,
-				title,
-				cover_url,
-				spotify_id,
-				year,
-				listened,
-				rating,
-				comment,
-				listened_at,
+				rating: rating !== null && source.convertsLegacyRatings ? Math.ceil(rating / 2) : rating,
 			};
-			const targetId = albums.get(albumKey(artistId, title));
+			const targetId = albums.get(albumKey(artistId, payload.title));
 
 			if (targetId === undefined) {
-				await albumsLibrary.create(payload, album.created_at || undefined);
+				await albumsLibrary.create(payload, created_at || undefined);
 				result.added++;
 			} else {
 				await albumsLibrary.update(targetId, payload);

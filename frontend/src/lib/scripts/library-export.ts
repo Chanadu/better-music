@@ -1,16 +1,10 @@
 import { getDatabaseData } from './database';
+import { isAlbumRating } from './library-validation';
 import type { DatabaseData, EntityId } from './types';
 
-export const LIBRARY_EXPORT_FORMAT_VERSION = 2 as const;
+export const LIBRARY_EXPORT_FORMAT_VERSION = 3 as const;
 
 export type LibraryExportSource = Pick<DatabaseData, 'artists' | 'albums'>;
-
-export async function fetchFreshLibraryForExport(): Promise<LibraryExportSource> {
-	const source = await getDatabaseData();
-	if (!source) throw new Error('Load your local library before exporting.');
-
-	return source;
-}
 
 export type ExportArtist = {
 	id: EntityId;
@@ -34,7 +28,7 @@ export type ExportAlbum = {
 	created_at: string;
 };
 
-export type LibraryExportV2 = {
+export type LibraryExportV3 = {
 	format_version: typeof LIBRARY_EXPORT_FORMAT_VERSION;
 	application: 'better-music';
 	exported_at: string;
@@ -44,7 +38,11 @@ export type LibraryExportV2 = {
 	};
 };
 
-export function buildLibraryExport(source: LibraryExportSource, exportedAt = new Date()): LibraryExportV2 {
+export function buildLibraryExport(source: LibraryExportSource, exportedAt = new Date()): LibraryExportV3 {
+	if (source.albums.some(({ rating }) => rating != null && (!isAlbumRating(rating) || rating > 5))) {
+		throw new Error('Some ratings are outside the five-star scale. Finish the ratings migration before exporting.');
+	}
+
 	const artists = [...source.artists]
 		.sort((first, second) => String(first.id).localeCompare(String(second.id), undefined, { numeric: true }))
 		.map((artist): ExportArtist => ({
@@ -78,21 +76,30 @@ export function buildLibraryExport(source: LibraryExportSource, exportedAt = new
 	};
 }
 
-export function createLibraryExportBlob(exportData: LibraryExportV2): Blob {
-	return new Blob([`${JSON.stringify(exportData, null, 2)}\n`], { type: 'application/json' });
+function exportFile(source: LibraryExportSource): File {
+	const exportedAt = new Date();
+	const exportData = buildLibraryExport(source, exportedAt);
+	const filename = `better-music-library-${exportedAt.toISOString().slice(0, 10)}.json`;
+	return new File([`${JSON.stringify(exportData, null, 2)}\n`], filename, { type: 'application/json' });
+}
+
+export function shareLibraryExport(source: LibraryExportSource): Promise<string> | undefined {
+	if (!navigator.share || !navigator.canShare) return;
+	const file = exportFile(source);
+	const data = { files: [file] };
+	if (navigator.canShare(data)) return navigator.share(data).then(() => file.name);
 }
 
 export async function downloadLibraryExport(): Promise<string> {
-	const source = (await getDatabaseData()) ?? (await fetchFreshLibraryForExport());
-	const exportedAt = new Date();
-	const exportData = buildLibraryExport(source, exportedAt);
-	const blob = createLibraryExportBlob(exportData);
-	const filename = `better-music-library-${exportedAt.toISOString().slice(0, 10)}.json`;
-	const url = URL.createObjectURL(blob);
+	const source = await getDatabaseData();
+	if (!source) throw new Error('Load your local library before exporting.');
+
+	const file = exportFile(source);
+	const url = URL.createObjectURL(file);
 	const link = document.createElement('a');
 
 	link.href = url;
-	link.download = filename;
+	link.download = file.name;
 	link.hidden = true;
 	document.body.append(link);
 
@@ -100,8 +107,9 @@ export async function downloadLibraryExport(): Promise<string> {
 		link.click();
 	} finally {
 		link.remove();
-		setTimeout(() => URL.revokeObjectURL(url), 0);
+		// Give mobile browsers time to hand the file to their download UI.
+		setTimeout(() => URL.revokeObjectURL(url), 60_000);
 	}
 
-	return filename;
+	return file.name;
 }

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { albums, artist, bounds, mockLibrary } from './support/library';
 
@@ -84,6 +85,44 @@ test.describe('on a touchscreen', () => {
 	});
 });
 
+test('closing the mobile export sheet keeps More open and allows another export', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.addInitScript(() => {
+		let attempts = 0;
+		Object.defineProperty(navigator, 'canShare', { value: () => true });
+		Object.defineProperty(navigator, 'share', {
+			value: async ({ files }: ShareData) => {
+				if (files?.[0]?.type !== 'application/json') throw new Error('Expected a JSON export');
+				if (++attempts === 1) {
+					window.dispatchEvent(new Event('focus'));
+					throw new DOMException('Share cancelled', 'AbortError');
+				}
+				if (attempts === 2) throw new Error('Could not share the export');
+			},
+		});
+	});
+	await mockLibrary(page, albums);
+	await page.goto('/more');
+	await expect(page.getByTitle('5 stars, 1 album')).toBeVisible();
+
+	const navigations: string[] = [];
+	page.on('framenavigated', (frame) => {
+		if (frame === page.mainFrame()) navigations.push(frame.url());
+	});
+	const exportButton = page.getByRole('button', { name: 'Export library' });
+	await exportButton.click();
+	await expect(exportButton).toBeEnabled();
+	await expect(page.getByText('Share cancelled')).toHaveCount(0);
+	await expect(page.getByText(/Exported better-music-library/)).toHaveCount(0);
+	await exportButton.click();
+	const errorToast = page.locator(':popover-open').getByRole('alert');
+	await expect(errorToast).toHaveText('Could not share the export');
+	await exportButton.click();
+	await expect(errorToast).toHaveCount(0);
+	await expect(page.getByRole('status').filter({ hasText: /Exported better-music-library/ })).toBeVisible();
+	expect(navigations).toEqual([]);
+});
+
 test('keeps import validation and JSON export available from the settings rows', async ({ page }) => {
 	await mockLibrary(page, albums);
 	await page.goto('/more');
@@ -92,7 +131,7 @@ test('keeps import validation and JSON export available from the settings rows',
 
 	await page.getByRole('button', { name: 'Import library' }).click();
 	const warning = page.getByRole('dialog', { name: 'Overwrite matching library records?' });
-	await expect(warning.getByText(/ratings, notes, and listening dates/)).toBeVisible();
+	await expect(warning.getByText(/overwrites matching artists by name/)).toBeVisible();
 	await warning.getByRole('button', { name: 'Cancel' }).click();
 	await expect(warning).toBeHidden();
 	await page.getByRole('button', { name: 'Import library' }).click();
@@ -106,6 +145,14 @@ test('keeps import validation and JSON export available from the settings rows',
 	await page.getByRole('button', { name: 'Export library' }).click();
 	const download = await downloadPromise;
 	expect(download.suggestedFilename()).toMatch(/^better-music-library-\d{4}-\d{2}-\d{2}\.json$/);
+	await expect(
+		page.getByRole('status').filter({ hasText: `Downloaded ${download.suggestedFilename()}` }),
+	).toBeVisible();
+	const path = await download.path();
+	expect(JSON.parse(await readFile(path, 'utf8'))).toMatchObject({
+		format_version: 3,
+		library: { albums: expect.arrayContaining([expect.objectContaining({ id: albums[0].id, rating: 5 })]) },
+	});
 });
 
 for (const mobile of [false, true]) {
@@ -164,7 +211,7 @@ test('import overwrites matching records and keeps other albums', async ({ page 
 		buffer: Buffer.from(
 			JSON.stringify({
 				application: 'better-music',
-				format_version: 2,
+				format_version: 3,
 				library: {
 					artists: [importedArtist],
 					albums: [
@@ -187,6 +234,11 @@ test('import overwrites matching records and keeps other albums', async ({ page 
 			}),
 		),
 	});
+	const review = page.getByRole('dialog', { name: 'Review import' });
+	await expect(review.getByText('library.json', { exact: true })).toBeVisible();
+	await expect(review.getByText('10-point ratings will be converted')).toHaveCount(0);
+	await expect(chart.getByTitle('5 stars, 1 album')).toBeVisible();
+	await review.getByRole('button', { name: 'Import and overwrite' }).click();
 	await expect(page.getByText(/Added: 1\. Overwritten: 2\./)).toBeVisible();
 	await expect(chart.getByTitle('1 star, 2 albums')).toBeVisible();
 	await expect(chart.getByTitle('5 stars, 0 albums')).toBeVisible();
@@ -195,3 +247,53 @@ test('import overwrites matching records and keeps other albums', async ({ page 
 	await expect(page.getByRole('link', { name: /First Album/ })).toHaveAttribute('href', new RegExp(albums[0].id));
 	await expect(page.getByRole('link', { name: /New album/ })).toBeVisible();
 });
+
+for (const version of [1, 2] as const) {
+	test(`reviews legacy ratings from export format ${version} before applying changes`, async ({ page }) => {
+		await mockLibrary(page, albums);
+		await page.goto('/more');
+		const chart = page.getByRole('figure');
+		const review = page.getByRole('dialog', { name: 'Review import' });
+		const artistId = version === 1 ? 1 : 'local:legacy-artist';
+		const file = {
+			name: 'legacy.json',
+			mimeType: 'application/json',
+			buffer: Buffer.from(
+				JSON.stringify({
+					application: 'better-music',
+					format_version: version,
+					library: {
+						artists: [{ ...artist, id: artistId }],
+						albums: [
+							{ ...albums[0], id: 1, artist_id: artistId, rating: version === 1 ? 7 : 3 },
+							{ ...albums[1], id: 2, artist_id: artistId, rating: 5 },
+							{ ...albums[2], id: 3, artist_id: artistId, rating: null },
+						],
+					},
+				}),
+			),
+		};
+
+		async function chooseFile() {
+			await page.getByRole('button', { name: 'Import library' }).click();
+			const chooserPromise = page.waitForEvent('filechooser');
+			await page.getByRole('button', { name: 'Choose file' }).click();
+			await (await chooserPromise).setFiles(file);
+		}
+
+		await expect(chart.getByTitle('5 stars, 1 album')).toBeVisible();
+		await chooseFile();
+		await expect(review.getByText('10-point ratings will be converted')).toBeVisible();
+		await review.getByRole('button', { name: 'Cancel' }).click();
+		await expect(chart.getByTitle('5 stars, 1 album')).toBeVisible();
+
+		await chooseFile();
+		await expect(chart.getByTitle('5 stars, 1 album')).toBeVisible();
+		await review.getByRole('button', { name: 'Import and overwrite' }).click();
+		await expect(page.getByText(/Added: 0. Overwritten: 4/)).toBeVisible();
+		await expect(chart.getByTitle('5 stars, 0 albums')).toBeVisible();
+		await expect(chart.getByTitle(version === 1 ? '4 stars, 1 album' : '4 stars, 0 albums')).toBeVisible();
+		await expect(chart.getByTitle('3 stars, 1 album')).toBeVisible();
+		await expect(chart.getByTitle(version === 1 ? '2 stars, 1 album' : '2 stars, 2 albums')).toBeVisible();
+	});
+}
