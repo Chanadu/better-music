@@ -1,94 +1,105 @@
 <script lang="ts">
-	import SortControls from '$lib/components/common/SortControls.svelte';
-	import SearchBar from '$lib/components/common/SearchBar.svelte';
-	import ArtistListItem from '$lib/components/artists/ArtistListItem.svelte';
+	import { artistRowLayout } from '$lib/components/artists/ArtistListItem.svelte';
+	import ArtistList from '$lib/components/artists/ArtistList.svelte';
+	import LibraryPageHeader from '$lib/components/common/LibraryPageHeader.svelte';
+	import LibrarySortRow from '$lib/components/common/LibrarySortRow.svelte';
 	import CreateFab from '$lib/components/create/CreateFab.svelte';
 	import { createLibrarySearch } from '$lib/scripts/library-search';
 	import { database } from '$lib/scripts/database';
 	import { useSortPreference } from '$lib/scripts/sort-preferences.svelte';
 
 	let { query = $bindable(''), showCreate = true }: { query?: string; showCreate?: boolean } = $props();
-	const options = [
-		{ label: 'Rating', value: 'rating' },
-		{ label: 'Name', value: 'name' },
-		{ label: 'Added', value: 'added' },
+	const columns = [
+		{ label: 'Artist', value: 'name', ascending: true },
+		{ label: 'Rating', value: 'rating', ascending: false },
+		{ label: 'Added', value: 'added', ascending: false },
 	] as const;
 	let sorting = useSortPreference(
 		() => 'bettermusic:sort:artists',
-		options.map((option) => option.value),
+		columns.map((column) => column.value),
 		{ sort: 'rating', reversed: false },
 	);
 
-	function averageRating(ratings: number[]) {
-		if (ratings.length === 0) return null;
-		return ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length;
-	}
+	type AlbumStats = { count: number; ratingCount: number; ratingTotal: number };
 
 	const artistStats = $derived.by(() => {
-		const byArtist = new Map<string, { albumCount: number; ratings: number[] }>();
+		const byArtist = new Map<string, AlbumStats>();
 		for (const album of $database?.albums ?? []) {
-			let stats = byArtist.get(album.artist_id);
-			if (!stats) {
-				stats = { albumCount: 0, ratings: [] };
-				byArtist.set(album.artist_id, stats);
+			const stats = byArtist.get(album.artist_id) ?? { count: 0, ratingCount: 0, ratingTotal: 0 };
+
+			stats.count++;
+
+			if (typeof album.rating === 'number') {
+				stats.ratingCount++;
+				stats.ratingTotal += album.rating;
 			}
-			stats.albumCount++;
-			if (typeof album.rating === 'number') stats.ratings.push(album.rating);
+
+			byArtist.set(album.artist_id, stats);
 		}
 
 		return ($database?.artists ?? []).map((artist) => {
 			const stats = byArtist.get(artist.id);
 			return {
 				artist,
-				albumCount: stats?.albumCount ?? 0,
-				averageRating: averageRating(stats?.ratings ?? []),
+				albumCount: stats?.count ?? 0,
+				averageRating: stats?.ratingCount ? stats.ratingTotal / stats.ratingCount : null,
 			};
 		});
 	});
+
 	const searchArtists = $derived(createLibrarySearch(artistStats, ['artist.name']));
+	const search = $derived(query.trim());
 
-	let items = $derived.by(() => {
-		const result = searchArtists(query);
-		if (query.trim()) return result;
+	const items = $derived.by(() => {
+		const matches = searchArtists(search);
+		if (search) return matches;
 
+		const sort = sorting.sort;
 		const direction = sorting.reversed ? -1 : 1;
-
-		return result.sort((a, b) => {
-			if (sorting.sort === 'name') {
-				return direction * a.artist.name.localeCompare(b.artist.name);
+		return matches.sort((a, b) => {
+			switch (sort) {
+				case 'name':
+					return direction * a.artist.name.localeCompare(b.artist.name);
+				case 'added':
+					return direction * (Date.parse(b.artist.created_at) - Date.parse(a.artist.created_at));
+				case 'rating':
+					return direction * ((b.averageRating ?? -1) - (a.averageRating ?? -1));
 			}
-
-			if (sorting.sort === 'added') {
-				return direction * (new Date(b.artist.created_at).getTime() - new Date(a.artist.created_at).getTime());
-			}
-
-			return direction * ((b.averageRating ?? -1) - (a.averageRating ?? -1));
 		});
 	});
 </script>
 
-<div class="navbar gap-2">
-	<SearchBar placeholder="artist name..." bind:value={query} />
+<div class="@container mx-auto max-w-6xl bg-(--bm-canvas) py-4 text-(--bm-text) lg:py-6">
+	<LibraryPageHeader
+		title="Artists"
+		itemName="artist"
+		{columns}
+		bind:query
+		bind:sort={sorting.sort}
+		bind:reversed={sorting.reversed}
+	>
+		{#snippet actions()}
+			{#if showCreate}
+				<div class="hidden @min-[44rem]:block"><CreateFab type="artist" inline /></div>
+				<div class="@min-[44rem]:hidden"><CreateFab type="artist" slate /></div>
+			{/if}
+		{/snippet}
+	</LibraryPageHeader>
 
-	<div class="pt-3">
-		<SortControls {options} bind:sort={sorting.sort} bind:reversed={sorting.reversed} name="artist-sort" />
-	</div>
+	{#if !$database}
+		<p class="py-4 text-sm text-(--bm-text-muted)" role="status">Loading artists…</p>
+	{:else if items.length === 0}
+		<p class="py-4 text-sm text-(--bm-text-muted)" role="status">
+			{search ? 'No artists match your search.' : 'No artists yet.'}
+		</p>
+	{:else}
+		<LibrarySortRow
+			{columns}
+			label="Artist sorting"
+			layout={artistRowLayout}
+			bind:sort={sorting.sort}
+			bind:reversed={sorting.reversed}
+		/>
+		<ArtistList {items} />
+	{/if}
 </div>
-
-<div class="divider mt-2 mb-0"></div>
-
-{#if !$database}
-	<div class="text-base-content/60 mt-4 px-2">Loading artists...</div>
-{:else if items.length === 0}
-	<div class="text-base-content/60 mt-4 px-2">
-		{query.trim() ? 'No artists match your search.' : 'No artists yet.'}
-	</div>
-{:else}
-	<ul class="list bg-base-200 rounded-box mt-4 shadow-md">
-		{#each items as item}
-			<ArtistListItem {...item} />
-		{/each}
-	</ul>
-{/if}
-
-{#if showCreate}<CreateFab type="artist" />{/if}

@@ -23,6 +23,7 @@
 		"@dnd-kit/svelte": "0.5.3",
 		"@lucide/svelte": "1.72.0",
 		"@tailwindcss/vite": "4.2.4",
+		"@tanstack/svelte-virtual": "3.13.58",
 		"daisyui": "5.5.19",
 		"embla-carousel-svelte": "^8.6.0",
 		"flowbite": "4.0.2",

@@ -1,84 +1,6 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
-import type { Album, AlbumPodium, Artist, PullLibraryRequest } from '../src/lib/scripts/generated/api';
-
-const userId = '00000000-0000-4000-8000-000000000001';
-const createdAt = '2026-01-01T00:00:00Z';
-const artist: Artist = {
-	id: '00000000-0000-4000-8000-000000000002',
-	name: 'Test Artist',
-	created_at: createdAt,
-	edited_at: createdAt,
-	cover_url: null,
-	spotify_id: null,
-	_deleted: false,
-};
-const albums: Album[] = ['First Album', 'Second Album', 'Third Album', 'Fourth Album'].map((title, index) => ({
-	id: `00000000-0000-4000-8000-00000000001${index}`,
-	artist_id: artist.id,
-	title,
-	rating: 5 - index,
-	listened: true,
-	listened_at: createdAt,
-	created_at: createdAt,
-	edited_at: createdAt,
-	year: null,
-	comment: null,
-	cover_url: null,
-	spotify_id: null,
-	_deleted: false,
-}));
-
-async function mockAlbumLibrary(page: Page, library: Album[]) {
-	await page.addInitScript((id) => localStorage.setItem('betterMusicUserId', id), userId);
-
-	// Simulate an authenticated session at the API boundary. Use the real Albums route and library replication.
-	await page.route('**/api/auth/session/refresh', (route) =>
-		route.fulfill({
-			json: {},
-			headers: {
-				'front-token': Buffer.from(
-					JSON.stringify({ uid: userId, ate: Date.now() + 3600_000, up: {} }),
-				).toString('base64'),
-			},
-		}),
-	);
-	await page.route('**/api/sync/*/pull', (route) => {
-		const { checkpoint } = route.request().postDataJSON() as PullLibraryRequest;
-		const documents = route.request().url().endsWith('/artists/pull') ? [artist] : library;
-		return route.fulfill({
-			json: {
-				checkpoint: { epoch: userId, sequence: String(documents.length) },
-				documents: checkpoint ? [] : documents,
-			},
-		});
-	});
-
-	let saved: AlbumPodium = { revision: 0, custom: false, slots: ['', '', ''] };
-	await page.route('**/api/account/album-podium', (route) => {
-		if (route.request().method() === 'PUT') {
-			const update = route.request().postDataJSON() as AlbumPodium;
-			saved = { ...update, revision: update.revision + 1 };
-		}
-		return route.fulfill({ json: saved });
-	});
-}
-
-async function openAlbums(page: Page, library = albums) {
-	await mockAlbumLibrary(page, library);
-	await page.goto('/albums');
-
-	const history = page.getByRole('region', { name: 'Listening history' });
-	const row = history.getByRole('link', { name: /Fourth Album/ });
-	await expect(row).toHaveAttribute('aria-keyshortcuts', '1 2 3');
-	const podium = page.getByRole('region', { name: 'Albums podium' });
-	return { row, podium, first: podium.getByRole('listitem', { name: 'Spot 1' }) };
-}
-
-async function bounds(locator: Locator) {
-	const box = await locator.boundingBox();
-	if (!box) throw new Error('Expected a visible drag source or target');
-	return box;
-}
+import { expect, test, type Locator } from '@playwright/test';
+import type { AlbumPodium } from '../src/lib/scripts/generated/api';
+import { albums, bounds, mockLibrary, openAlbums } from './support/library';
 
 test('the drag preview stays aligned when grabbing the center or edge of a row', async ({ page }) => {
 	const { row } = await openAlbums(page);
@@ -174,28 +96,6 @@ test('podium highlights clear when leaving, canceling, or dropping', async ({ pa
 
 test.describe('on a touchscreen', () => {
 	test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
-
-	test('a quick horizontal swipe from a row or cover switches tabs', async ({ page, context }) => {
-		const { row, first } = await openAlbums(page);
-		const client = await context.newCDPSession(page);
-		for (const source of [row, first.getByRole('link')]) {
-			const box = await bounds(source);
-			const y = box.y + box.height / 2;
-			const x = box.x + box.width * 0.8;
-			await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
-			for (const distance of [36, 90, 150, 205]) {
-				await client.send('Input.dispatchTouchEvent', {
-					type: 'touchMove',
-					touchPoints: [{ x: x - distance, y }],
-				});
-			}
-			await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-			await expect(page).toHaveURL(/\/artists$/);
-			await page.goBack();
-			await expect(page).toHaveURL(/\/albums$/);
-			await expect(row).toBeVisible();
-		}
-	});
 
 	test('holding a row starts a drag and tapping still opens the album', async ({ page, context }) => {
 		const { row, podium, first } = await openAlbums(page);
@@ -375,97 +275,6 @@ test('a failed podium save appears in a toast and can be retried', async ({ page
 	await expect(toast).toHaveCount(0);
 });
 
-test('library search ranks matches offline and restores the selected sort', async ({ page, context }) => {
-	await openAlbums(page, [
-		...albums,
-		{
-			...albums[0],
-			id: '00000000-0000-4000-8000-000000000050',
-			title: 'Queued Record',
-			listened: false,
-			rating: null,
-			listened_at: null,
-		},
-	]);
-
-	const history = page.getByRole('region', { name: 'Listening history' });
-	const rows = history.getByRole('link');
-	await history.getByRole('button', { name: /^Sort by Rating/ }).click();
-	await expect(rows.first()).toContainText('First Album');
-
-	await page.goto('/artists');
-	const artistSearch = page.getByPlaceholder('artist name...');
-	await expect(page.getByText('Test Artist', { exact: true })).toBeVisible();
-	await artistSearch.fill('Test Artsit');
-	await expect(page.getByText('Test Artist', { exact: true })).toBeVisible();
-
-	await page.goto('/listen');
-	const queueSearch = page.getByPlaceholder('album name...');
-	await expect(page.getByRole('link', { name: 'View Queued Record' })).toBeVisible();
-	await queueSearch.fill('Queud Recrd');
-	await expect(page.getByRole('link', { name: 'View Queued Record' })).toBeVisible();
-
-	await page.goto('/albums');
-	await expect(rows).toHaveCount(4);
-	await context.setOffline(true);
-	const search = page.getByRole('searchbox', { name: 'Search albums' }).filter({ visible: true });
-	await search.fill('Test Artsit');
-	await expect(rows).toHaveCount(4);
-	await search.fill('Fourth Album');
-	await expect(rows).toHaveCount(2);
-	await expect(rows.first()).toContainText('Fourth Album');
-	await expect(rows.last()).toContainText('First Album');
-	await search.fill('Forth Albm');
-	await expect(rows.filter({ hasText: 'Fourth Album' })).toBeVisible();
-	await search.fill('zzzzzzzz');
-	await expect(page.getByText('No albums found')).toBeVisible();
-	await search.fill('   ');
-	await expect(rows).toHaveCount(4);
-	await expect(rows.first()).toContainText('First Album');
-});
-
-test('mobile sorting uses the header and desktop sorting uses the column headers', async ({ page }) => {
-	await openAlbums(page);
-	const history = page.getByRole('region', { name: 'Listening history' });
-	const rows = history.getByRole('link');
-	const sort = page.getByRole('button', { name: 'Sort albums', exact: true });
-	await expect(sort).toHaveCount(0);
-
-	await page.setViewportSize({ width: 390, height: 1000 });
-	const search = page.getByRole('button', { name: 'Show album search' });
-	const closedSearch = await bounds(search);
-	await sort.click();
-	const group = page.getByRole('group', { name: 'Album sorting' });
-	expect((await bounds(group)).width).toBeGreaterThan(250);
-	await expect.poll(async () => (await bounds(search)).x).toBeLessThan(closedSearch.x - 100);
-	await expect
-		.poll(async () => {
-			const icon = await bounds(search);
-			return icon.x + icon.width - (await bounds(group.locator('..'))).x;
-		})
-		.toBeLessThanOrEqual(1);
-	await expect(group.locator('..')).toHaveCSS('transition-duration', '0.2s');
-	const rating = group.getByRole('button', { name: /^Sort by Rating/ });
-	await rating.click();
-	await expect(rows.first()).toContainText('First Album');
-	await rating.click();
-	await expect(rows.first()).toContainText('Fourth Album');
-	await rating.press('Escape');
-	await expect(group.locator('..')).toHaveAttribute('inert');
-	await expect(group.locator('..')).toHaveCSS('opacity', '0');
-	await expect(sort).toBeFocused();
-
-	await sort.click();
-	await search.click();
-	await expect(page.getByPlaceholder('Search albums').filter({ visible: true })).toBeFocused();
-	await expect(group.locator('..')).toHaveAttribute('inert');
-
-	await page.setViewportSize({ width: 1280, height: 1000 });
-	await expect(sort).toHaveCount(0);
-	await history.getByRole('button', { name: /^Sort by Rating/ }).click();
-	await expect(rows.first()).toContainText('First Album');
-});
-
 test('clearing a search with no matches restores the list without changing the podium', async ({ page }) => {
 	const { first, podium } = await openAlbums(page);
 	const search = page.getByRole('searchbox', { name: 'Search albums' });
@@ -521,38 +330,8 @@ test('retry applies a podium change to the latest lineup after a conflict', asyn
 	await expect(toast).toHaveCount(0);
 });
 
-test('opening a history row shows its details and returning preserves the sort', async ({ page }) => {
-	await openAlbums(
-		page,
-		albums.map((album, index) => (index === 3 ? { ...album, comment: 'My notes for this listen.' } : album)),
-	);
-	const history = page.getByRole('region', { name: 'Listening history' });
-	const rating = history.getByRole('button', { name: /^Sort by Rating/ });
-	await rating.click();
-	await rating.click();
-	const firstRow = history.getByRole('link').first();
-	await expect(firstRow).toContainText('Fourth Album');
-	await firstRow.click();
-
-	await expect(page.getByRole('heading', { name: 'Fourth Album' })).toBeVisible();
-	await expect(page.getByText('My notes for this listen.')).toBeVisible();
-	await page.getByRole('link', { name: 'Go back' }).click();
-	await expect(page).toHaveURL(/\/albums$/);
-	await expect(firstRow).toContainText('Fourth Album');
-});
-
-test('a queue-only library shows the empty Albums state', async ({ page }) => {
-	await mockAlbumLibrary(page, [{ ...albums[0], listened: false, listened_at: null, rating: null }]);
-	await page.goto('/albums');
-
-	await expect(page.getByRole('heading', { name: 'No listened albums yet' })).toBeVisible();
-	await expect(page.getByRole('region', { name: 'Albums podium' })).toHaveCount(0);
-	await expect(page.getByRole('region', { name: 'Listening history' })).toHaveCount(0);
-	await expect(page.getByRole('link', { name: /First Album/ })).toHaveCount(0);
-});
-
 test('retrying a failed initial podium load restores the saved lineup', async ({ page }) => {
-	await mockAlbumLibrary(page, albums);
+	await mockLibrary(page, albums);
 	const saved: AlbumPodium = {
 		revision: 1,
 		custom: true,

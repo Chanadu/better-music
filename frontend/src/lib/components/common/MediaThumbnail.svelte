@@ -12,7 +12,7 @@
 		label?: string;
 		fallbackText?: string;
 		emptyFallback?: string;
-		variant?: 'card' | 'list' | 'result' | 'artist-preview' | 'album-preview';
+		variant?: 'card' | 'list' | 'result' | 'artist-preview' | 'album-preview' | 'artist-list';
 	} = $props();
 
 	let failed = $state(false);
@@ -25,6 +25,7 @@
 		result: 'size-[clamp(2.5rem,5vw,3.5rem)] shrink-0 text-sm',
 		'artist-preview': 'aspect-square w-full text-6xl',
 		'album-preview': 'aspect-square w-full text-4xl',
+		'artist-list': 'aspect-[3/2] w-[clamp(3.25rem,17vw,5.5rem)] shrink-0 text-lg [&>*]:bg-(--bm-secondary)',
 	};
 
 	$effect(() => {
@@ -38,7 +39,7 @@
 		<img
 			class="rounded-box bg-base-300 size-full object-cover"
 			src={shownUrl}
-			loading={variant === 'card' || variant === 'list' ? 'lazy' : 'eager'}
+			loading={variant === 'card' || variant === 'list' || variant === 'artist-list' ? 'lazy' : 'eager'}
 			decoding="async"
 			{alt}
 			onerror={() => (failed = true)}

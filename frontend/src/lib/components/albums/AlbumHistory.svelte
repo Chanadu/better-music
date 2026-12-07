@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Toast } from 'flowbite-svelte';
-	import { ArrowDown, ArrowUp, ArrowUpDown } from '@lucide/svelte';
+	import LibrarySortRow from '$lib/components/common/LibrarySortRow.svelte';
 	import MediaThumbnail from '$lib/components/common/MediaThumbnail.svelte';
 	import {
 		Accessibility,
@@ -15,7 +15,7 @@
 	import { useAlbumPodium, type PodiumAlbum } from '$lib/scripts/album-podium.svelte';
 	import AlbumHistoryRow, { historyRowLayout } from './AlbumHistoryRow.svelte';
 	import AlbumPodium from './AlbumPodium.svelte';
-	import { historyColumns, selectHistorySort, type HistorySort } from './album-history-sort';
+	import { historyColumns, type HistorySort } from './album-history-sort';
 	import AlbumHistoryDropZone from './AlbumHistoryDropZone.svelte';
 
 	let {
@@ -117,10 +117,6 @@
 			window.removeEventListener('resize', updateScroll);
 		};
 	});
-
-	function sortBy(column: HistorySort) {
-		({ sort, reversed } = selectHistorySort(sort, reversed, column));
-	}
 </script>
 
 <svelte:window
@@ -239,38 +235,13 @@
 				active={dragSource === 'podium' && !placement.disabled}
 				separated={hasPodium && !placement.loadError}
 			>
-				<div
-					class={[
-						historyRowLayout,
-						'hidden border-b border-(--bm-text)/25 px-1 pb-2 text-sm font-semibold text-(--bm-text-muted) @min-[44rem]:grid',
-					]}
-				>
-					{#each historyColumns as column (column.value)}
-						{@const active = sort === column.value}
-						{@const ascending = column.ascending !== reversed}
-						<button
-							type="button"
-							class={[
-								'flex min-h-9 w-fit cursor-pointer items-center gap-1.5 rounded-sm text-left hover:text-(--bm-primary) focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--bm-accent)',
-								active && 'text-(--bm-primary)',
-							]}
-							aria-label={active ?
-								`Sort by ${column.label}. Currently ${ascending ? 'ascending' : 'descending'}`
-							:	`Sort by ${column.label}`}
-							onclick={() => sortBy(column.value)}
-						>
-							{column.label}
-							{#if active}
-								{#if ascending}<ArrowUp size={14} aria-hidden="true" />{:else}<ArrowDown
-										size={14}
-										aria-hidden="true"
-									/>{/if}
-							{:else}
-								<ArrowUpDown size={13} class="opacity-60" aria-hidden="true" />
-							{/if}
-						</button>
-					{/each}
-				</div>
+				<LibrarySortRow
+					columns={historyColumns}
+					label="Album sorting"
+					layout={historyRowLayout}
+					bind:sort
+					bind:reversed
+				/>
 
 				<ul role="list" class="divide-y divide-(--bm-text)/15 border-b border-(--bm-text)/15">
 					{#each items as { album, artist } (album.id)}

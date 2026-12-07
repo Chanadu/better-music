@@ -90,6 +90,14 @@
 	}
 }
 
+@media (any-pointer: coarse) {
+	[data-library-shell]
+		a:is([href^='/']:not([href^='//']), [href^='#']):not([download], [target], [data-sveltekit-reload]) {
+		@apply select-none;
+		-webkit-touch-callout: none;
+	}
+}
+
 @utility library-nav-focus {
 	@apply focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-(--bm-accent);
 }

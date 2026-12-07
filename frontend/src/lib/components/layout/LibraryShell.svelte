@@ -27,10 +27,31 @@
 		'/listen': '',
 		'/more': '',
 	});
+
+	function suppressNavigationCallouts(node: HTMLElement) {
+		function handleContextMenu(event: MouseEvent) {
+			if (!(event instanceof PointerEvent) || event.pointerType !== 'touch' || !(event.target instanceof Element))
+				return;
+
+			const link = event.target.closest<HTMLAnchorElement>('a[href]');
+
+			if (
+				link?.origin === window.location.origin &&
+				!link.matches('[download], [target], [data-sveltekit-reload]')
+			)
+				event.preventDefault();
+		}
+
+		node.addEventListener('contextmenu', handleContextMenu);
+
+		return () => node.removeEventListener('contextmenu', handleContextMenu);
+	}
 </script>
 
 <div
+	data-library-shell
 	data-ui-theme="slate-glacier"
+	{@attach suppressNavigationCallouts}
 	class={[
 		'bg-base-300 min-h-dvh [html[data-theme=bettermusic]_&]:bg-(--bm-canvas)',
 		'[--library-bottom-spacing:calc(var(--library-dock-size)+env(safe-area-inset-bottom))] [--library-dock-size:3.75rem]',

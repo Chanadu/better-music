@@ -55,8 +55,7 @@
 	draggable={false}
 	onkeydown={handleKey}
 	oncontextmenu={(event) => {
-		if (!disabled && ((event instanceof PointerEvent && event.pointerType === 'touch') || drag.isDragging))
-			event.preventDefault();
+		if (drag.isDragging) event.preventDefault();
 	}}
 	aria-keyshortcuts={disabled ? undefined
 	: featured ? '1 2 3 Delete'
@@ -65,7 +64,7 @@
 	data-album-draggable={disabled ? undefined : ''}
 	class={[
 		className,
-		!disabled && 'select-none [-webkit-touch-callout:none] active:cursor-grabbing [&_img]:pointer-events-none',
+		!disabled && 'select-none active:cursor-grabbing [&_img]:pointer-events-none',
 		!disabled && !featured && 'active:ring-2 active:ring-(--bm-accent) active:ring-inset',
 		featured && 'transition-opacity duration-150 ease-out motion-reduce:transition-none',
 		drag.isDragging && 'opacity-50',

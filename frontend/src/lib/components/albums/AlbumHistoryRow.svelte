@@ -5,8 +5,9 @@
 </script>
 
 <script lang="ts">
-	import { ChevronRight, Star } from '@lucide/svelte';
+	import { ChevronRight } from '@lucide/svelte';
 	import MediaThumbnail from '$lib/components/common/MediaThumbnail.svelte';
+	import RatingStars from '$lib/components/common/RatingStars.svelte';
 	import RecordSyncBadge from '$lib/components/common/RecordSyncBadge.svelte';
 	import { newlyAdded } from '$lib/scripts/newly-added';
 	import type { PodiumAlbum, PodiumChange } from '$lib/scripts/album-podium.svelte';
@@ -67,17 +68,7 @@
 		>
 			<span>
 				{#if rating != null && rating >= 1 && rating <= 5}
-					<span class="sr-only">{rating} out of 5 stars</span>
-					<span class="flex gap-0.5" aria-hidden="true">
-						{#each [1, 2, 3, 4, 5] as star (star)}
-							<Star
-								size={14}
-								fill="currentColor"
-								strokeWidth={0}
-								class={star <= rating ? 'text-(--bm-rating-filled)' : 'text-(--bm-text-muted)/30'}
-							/>
-						{/each}
-					</span>
+					<RatingStars {rating} />
 				{:else}
 					{rating == null ? 'Unrated' : `${rating}/10`}
 				{/if}

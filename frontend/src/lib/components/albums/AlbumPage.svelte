@@ -6,7 +6,7 @@
 	import SearchBar from '../common/SearchBar.svelte';
 	import AlbumGrid from './AlbumGrid.svelte';
 	import { historyColumns } from './album-history-sort';
-	import AlbumPageHeader from './AlbumPageHeader.svelte';
+	import LibraryPageHeader from '../common/LibraryPageHeader.svelte';
 	import CreateFab from '../create/CreateFab.svelte';
 
 	let {
@@ -41,7 +41,18 @@
 
 {#if listened}
 	<div class="@container mx-auto max-w-6xl bg-(--bm-canvas) py-4 text-(--bm-text) lg:py-6">
-		<AlbumPageHeader {showCreate} bind:query bind:sort={sorting.sort} bind:reversed={sorting.reversed} />
+		<LibraryPageHeader
+			title="Albums"
+			itemName="album"
+			columns={historyColumns}
+			bind:query
+			bind:sort={sorting.sort}
+			bind:reversed={sorting.reversed}
+		>
+			{#snippet actions()}
+				{#if showCreate}<CreateFab type="album" inline />{/if}
+			{/snippet}
+		</LibraryPageHeader>
 		<AlbumGrid {mode} {allItems} bind:query bind:sort={sorting.sort} bind:reversed={sorting.reversed} />
 	</div>
 {:else}

@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { ChevronRight, Star } from '@lucide/svelte';
+	import { ChevronRight } from '@lucide/svelte';
 	import MediaThumbnail from '$lib/components/common/MediaThumbnail.svelte';
+	import RatingStars from '$lib/components/common/RatingStars.svelte';
 	import RecordSyncBadge from '$lib/components/common/RecordSyncBadge.svelte';
 	import { database } from '$lib/scripts/database';
 	import { useReturnUrl, withReturnTo } from '$lib/scripts/navigation';
@@ -92,18 +93,8 @@
 								{artistNames.get(album.artist_id) ?? 'Unknown artist'}
 							</p>
 							{#if listened && album.rating != null && album.rating >= 1 && album.rating <= 5}
-								<div class="col-start-2 row-start-1 flex justify-end gap-0.5 self-center">
-									<span class="sr-only">{album.rating} out of 5 stars</span>
-									{#each [1, 2, 3, 4, 5] as star (star)}
-										<Star
-											aria-hidden="true"
-											size={14}
-											fill="currentColor"
-											class={star <= album.rating ?
-												'text-(--bm-rating-filled)'
-											:	'text-(--bm-text-muted)/35'}
-										/>
-									{/each}
+								<div class="col-start-2 row-start-1 self-center justify-self-end">
+									<RatingStars rating={album.rating} />
 								</div>
 							{/if}
 							{#if listened && album.listened_at}
