@@ -124,3 +124,44 @@ test('a queue-only library shows the empty Albums state', async ({ page }) => {
 	await expect(page.getByRole('region', { name: 'Listening history' })).toHaveCount(0);
 	await expect(page.getByRole('link', { name: /First Album/ })).toHaveCount(0);
 });
+
+test('album actions slide open on mobile and are always visible on desktop', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	const [album] = albums;
+	await mockLibrary(page, [album]);
+	await page.goto(`/album?id=${album.id}&artist_id=${album.artist_id}`);
+
+	const toggle = page.getByRole('button', { name: 'Album actions', exact: true });
+	const close = page.getByRole('button', { name: 'Close album actions' });
+	const tray = page.getByRole('button', { name: /^(Close )?album actions$/i }).locator('..');
+	const edit = page.getByRole('button', { name: 'Edit album', exact: true });
+	const remove = page.getByRole('button', { name: 'Delete album', exact: true });
+	await expect(edit).toHaveCount(0);
+	await expect(tray).toHaveCSS('transition-property', 'width');
+	await expect(tray).toHaveCSS('width', '44px');
+	await toggle.click();
+	await expect(close).toHaveAttribute('aria-expanded', 'true');
+	await expect(tray).toHaveCSS('width', '132px');
+	await expect(edit).toBeFocused();
+	await edit.press('Escape');
+	await expect(toggle).toBeFocused();
+	await expect(edit).toHaveCount(0);
+
+	await toggle.click();
+	await edit.click();
+	await expect(page.getByRole('dialog').getByRole('heading', { name: 'Edit Album' })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await close.click();
+
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await expect(tray).toHaveCSS('transition-property', 'none');
+	await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+	await page.setViewportSize({ width: 1280, height: 1000 });
+	await expect(tray).toHaveCount(0);
+	await expect(edit).toBeVisible();
+	await expect(remove).toBeVisible();
+	await remove.click();
+	await expect(page.getByRole('dialog').getByRole('heading', { name: /^Delete album/ })).toBeVisible();
+});

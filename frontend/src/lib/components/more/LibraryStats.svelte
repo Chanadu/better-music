@@ -60,12 +60,7 @@
 
 		<dl class="mt-6 grid grid-cols-2 gap-2.5 tabular-nums sm:gap-4 lg:mt-9">
 			{#each [{ label: 'Albums listened', value: stats.listened, icon: Headphones, tone: 'text-(--more-primary)' }, { label: 'Artists', value: stats.artists, icon: Users, tone: 'text-(--more-stat-artists)' }, { label: 'In queue', value: stats.queued, icon: ListMusic, tone: 'text-(--more-stat-queue)' }, { label: 'Average rating', value: stats.averageRating?.toFixed(1), icon: Star, tone: 'text-(--more-stat-rating)', unit: '/5' }] as { label, value, icon: Icon, tone, unit } (label)}
-				<div
-					class={[
-						'flex min-w-0 flex-col justify-between gap-2 rounded-xl bg-(--more-button-bg)/55 p-3 sm:gap-3 sm:p-4',
-						tone,
-					]}
-				>
+				<div class={['library-stat-card bg-(--more-button-bg)/55', tone]}>
 					<dt
 						class="flex items-center gap-1.5 text-xs leading-tight font-medium text-(--more-muted) sm:text-sm"
 					>

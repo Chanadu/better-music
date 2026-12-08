@@ -122,6 +122,8 @@ cd ..
 just dev
 ```
 
+If the local SuperTokens installation exists under `.local/supertokens`, `just dev` starts its PostgreSQL database and Core before launching the development servers. Already-running services are reused. Use `just auth` to start authentication on its own. Otherwise, make sure your configured SuperTokens Core is running separately.
+
 Without `just`, run these in separate terminals from the repository root:
 
 ```bash
@@ -188,6 +190,10 @@ npm run check            # Svelte and TypeScript checks
 npm run format:check     # Formatting checks
 ```
 
+Run `npx playwright install chromium` once from `frontend/`, then run `npm run test:e2e`.
+The suite starts its own Vite server and tests the real Albums page with mocked API responses.
+Playwright writes traces for failed tests under `frontend/test-results/`.
+
 The API proxy is configured for the development server. To use a production build with the backend, serve both through a reverse proxy as described below.
 
 Run these from `backend/`:
@@ -231,7 +237,7 @@ SuperTokens is the only authentication system. Public signup is enabled, and pas
 
 The app uses SuperTokens IDs for active account and library ownership. Export any legacy library as a Better Music format-version-2 JSON file before updating. Migration 015 upgrades version 010 directly. It clears legacy accounts and library rows and drops retired credential and library tables. Restore your library from the JSON export after creating a SuperTokens account.
 
-Create or sign into your SuperTokens account and use **More → Import library**. The importer generates UUIDs, maps albums to the new artist IDs, and preserves artwork, Spotify IDs, years, listening state, ratings, notes, listening dates, and supplied creation dates. Imports with no creation date use the current date. Confirm the overwrite warning before choosing the file. Import replaces details for matching artist names and album titles by the same artist, preserving their IDs and creation dates. Records absent from the file stay in the library. Check the import counts and let synchronization finish.
+Create or sign into your SuperTokens account and use **More → Import library**. The importer generates UUIDs, maps albums to the new artist IDs, and preserves artwork, Spotify IDs, years, listening state, ratings, notes, listening dates, and supplied creation dates. Imports with no creation date use the current date. Confirm the overwrite warning, choose the file, then review and confirm the import. Import accepts format versions 1, 2, and 3. Ratings in versions 1 and 2 are halved and rounded up. Version 3 uses the five-star scale directly. Unrated albums stay unrated. Import replaces details for matching artist names and album titles by the same artist, preserving their IDs and creation dates. Records absent from the file stay in the library. Check the import counts and let synchronization finish.
 
 The client uses the RxDB-backed library, which starts empty before import. Library records synchronize through the pull and push routes. Keep the JSON export and pre-cutover PostgreSQL backup to retain the original library data. Down migration is refused to avoid discarding new edits.
 
@@ -266,7 +272,11 @@ Remaining migration order
 
 1. Integrate Wails and get the current frontend working on one desktop platform.
 2. Finish Wails packaging and verify the packaged app on the target platforms.
-3. Redesign the UI with Flowbite Svelte and Lucide.
+3. Redesign the UI with Flowbite Svelte and Lucide. Use Flowbite Toast for brief confirmations such as “Listen saved” and keep save errors with Retry inline.
+4. Once the redesign settles, add Playwright screenshots for mobile and desktop and a test for the Mark as listened flow.
+
+Use Fuse.js during the redesign for typo-tolerant offline search on Albums, Artists, and Listen.
+Use AutoAnimate for Listen queue transitions and PhotoSwipe to open and zoom album covers.
 
 More features:
 
@@ -274,6 +284,17 @@ More features:
 - [ ] Spotify shuffle
 - [ ] fancy hexagon background pattern
 - [ ] List <-> Grid Options for the pages
+
+### Albums redesign
+
+The selected Albums library design uses a dark navy background, Flowbite Svelte controls, and Lucide icons. The mobile layout is designed around the iPhone 15 Pro Max proportions, with clearance for the five-tab dock and the iOS home indicator.
+
+- Migrate album ratings from 1–10 to 1–5 whole stars by dividing each old rating by two and rounding up. Use partial stars only for averages.
+- Start with the top three albums by rating in a single 2–1–3 row. Raise the first-place cover, title, and artist with its taller center stand.
+- Let users place, swap, and remove podium albums with `@dnd-kit/svelte` or the album menu. Save custom placements and offer **Reset to top rated**.
+- Use flat, low-opacity navy stands. Let them extend behind the first two album rows and taper into the third. As the user scrolls, fade the stands out and bring the gently dimmed list to full brightness.
+- Give each list row a square cover and enough room for the album title and artist on the left. Align five small stars with the title and the date rated with the artist in a right-hand column. Use pale-blue filled stars and muted slate filled stars for the remaining positions.
+
 ## License
 
 [MIT](LICENSE)

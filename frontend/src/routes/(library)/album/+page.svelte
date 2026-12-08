@@ -1,21 +1,27 @@
 <script lang="ts">
 	import RecordSyncBadge from '$lib/components/common/RecordSyncBadge.svelte';
+	import MediaThumbnail from '$lib/components/common/MediaThumbnail.svelte';
+	import AlbumDetailActions from '$lib/components/albums/AlbumDetailActions.svelte';
+	import AlbumDetailDates from '$lib/components/albums/AlbumDetailDates.svelte';
+	import AlbumDetailHeader from '$lib/components/albums/AlbumDetailHeader.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import AlbumArtistCard from '$lib/components/albums/AlbumArtistCard.svelte';
 	import EditAlbumModal from '$lib/components/albums/EditAlbumModal.svelte';
 	import AlbumNotes from '$lib/components/albums/AlbumNotes.svelte';
-	import AlbumStats from '$lib/components/albums/AlbumStats.svelte';
-	import MediaHero from '$lib/components/common/MediaHero.svelte';
 	import DeleteConfirmationDialog from '$lib/components/common/DeleteConfirmationDialog.svelte';
 	import SadFaceIcon from '$lib/components/icons/SadFaceIcon.svelte';
-	import { getReturnHref } from '$lib/scripts/navigation';
+	import { getReturnHref, withReturnTo } from '$lib/scripts/navigation';
+	import { destinations } from '$lib/scripts/library-navigation';
 	import { database, albumsLibrary, parseEntityId } from '$lib/scripts/database';
 
 	let deleteDialog = $state<HTMLDialogElement>();
 	let editDialog = $state<HTMLDialogElement>();
 	let editModal = $state<EditAlbumModal>();
 	let backHref = $derived(getReturnHref(page.url, '/albums'));
+	let backLabel = $derived.by(() => {
+		const path = new URL(backHref, page.url.origin).pathname;
+		return path === '/artist' ? 'Artist' : (destinations.find(({ href }) => href === path)?.label ?? 'Back');
+	});
 
 	let id = $derived(parseEntityId(page.url.searchParams.get('id')));
 	let artistId = $derived(parseEntityId(page.url.searchParams.get('artist_id')));
@@ -36,28 +42,6 @@
 		await albumsLibrary.delete(album.id);
 		await goto(backHref, { replaceState: true });
 	}
-
-	let listenedDate = $derived.by(() => {
-		if (!album?.listened_at) return null;
-		const date = new Date(album.listened_at);
-		if (Number.isNaN(date.getTime())) return album.listened_at;
-		return new Intl.DateTimeFormat(undefined, {
-			month: 'numeric',
-			day: 'numeric',
-			year: 'numeric',
-		}).format(date);
-	});
-
-	let addedDate = $derived.by(() => {
-		if (!album?.created_at) return 'Not recorded';
-		const date = new Date(album.created_at);
-		if (Number.isNaN(date.getTime())) return album.created_at;
-		return new Intl.DateTimeFormat(undefined, {
-			month: 'numeric',
-			day: 'numeric',
-			year: 'numeric',
-		}).format(date);
-	});
 </script>
 
 <svelte:head>
@@ -85,24 +69,59 @@
 		{/if}
 	</div>
 {:else if album && artist}
-	<MediaHero
-		title={album.title}
-		subtitle={album.year}
-		imageUrl={album.cover_url}
-		imageAlt={`${album.title} album cover`}
-		editLabel="Edit album"
-		deleteLabel="Delete album"
-		spotifyHref={album.spotify_id ?
-			`https://open.spotify.com/album/${encodeURIComponent(album.spotify_id)}`
-		:	undefined}
-		{backHref}
-		ondelete={() => deleteDialog?.showModal()}
-		onedit={() => editDialog?.showModal()}
-	>
-		{#snippet titleSuffix()}
-			<RecordSyncBadge entity="album" id={album.id} />
-		{/snippet}
-	</MediaHero>
+	<article class="relative mx-auto max-w-7xl">
+		{#key album.id}
+			<AlbumDetailHeader
+				{backHref}
+				{backLabel}
+				onedit={() => editDialog?.showModal()}
+				ondelete={() => deleteDialog?.showModal()}
+			/>
+		{/key}
+
+		<div class="grid items-start lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-8 xl:gap-10">
+			<div
+				class={[
+					'relative overflow-hidden max-lg:-mt-[calc(0.5rem+env(safe-area-inset-top))] max-lg:-mr-[max(1rem,env(safe-area-inset-right))] max-lg:-ml-[max(1rem,env(safe-area-inset-left))] max-lg:max-h-128 lg:rounded-xl max-lg:[&>*:first-child]:absolute max-lg:[&>*:first-child]:inset-0 max-lg:[&>*:first-child]:h-full',
+					album.listened ? 'max-lg:aspect-[6/7]' : 'max-lg:aspect-[5/4]',
+				]}
+			>
+				<MediaThumbnail
+					variant="album-preview"
+					imageUrl={album.cover_url ?? undefined}
+					alt={`${album.title} album cover`}
+					label={album.title}
+				/>
+				<div
+					class="from-base-300 via-base-300/85 pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-linear-to-t via-30% to-transparent lg:hidden [html[data-theme=bettermusic]_&]:from-(--bm-canvas) [html[data-theme=bettermusic]_&]:via-(--bm-canvas)/85"
+				></div>
+			</div>
+
+			<div class="relative -mt-12 min-w-0 pb-4 lg:mt-0 lg:pt-2">
+				<h1
+					class="text-3xl leading-[1.1] font-extrabold tracking-tight wrap-break-word sm:text-5xl xl:text-6xl"
+				>
+					{album.title}
+					<RecordSyncBadge entity="album" id={album.id} />
+				</h1>
+				<p class="mt-1 text-base font-semibold wrap-break-word sm:text-xl xl:text-2xl">
+					<a
+						class="text-(--bm-accent) hover:underline"
+						href={withReturnTo(`/artist?id=${artist.id}`, page.url)}>{artist.name}</a
+					>
+					{#if album.year}
+						<span class="text-(--bm-text-muted)">
+							<span aria-hidden="true" class="mr-1">·</span>{album.year}
+						</span>
+					{/if}
+				</p>
+
+				<AlbumDetailActions {album} onmarklistened={() => editModal?.markListened()} />
+				<AlbumDetailDates {album} />
+				<AlbumNotes comment={album.comment} />
+			</div>
+		</div>
+	</article>
 
 	<EditAlbumModal
 		bind:this={editModal}
@@ -119,14 +138,4 @@
 		confirmLabel="Delete album"
 		onconfirm={deleteAlbum}
 	/>
-
-	<div>
-		<div class="mt-7 grid gap-4 md:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.6fr)]">
-			<AlbumStats {album} {addedDate} {listenedDate} onaddrating={() => editModal?.markListened()} />
-
-			<AlbumArtistCard {artist} />
-		</div>
-
-		<AlbumNotes comment={album.comment} />
-	</div>
 {/if}

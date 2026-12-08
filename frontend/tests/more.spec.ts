@@ -113,13 +113,22 @@ test('closing the mobile export sheet keeps More open and allows another export'
 	await exportButton.click();
 	await expect(exportButton).toBeEnabled();
 	await expect(page.getByText('Share cancelled')).toHaveCount(0);
-	await expect(page.getByText(/Exported better-music-library/)).toHaveCount(0);
+	await expect(page.getByText('Library exported')).toHaveCount(0);
 	await exportButton.click();
 	const errorToast = page.locator(':popover-open').getByRole('alert');
-	await expect(errorToast).toHaveText('Could not share the export');
-	await exportButton.click();
+	await expect(errorToast).toContainText('Export unavailable');
+	await expect(errorToast).toContainText('Could not share the export');
+	const timer = errorToast.locator('[data-toast-countdown]');
+	const dismiss = errorToast.getByRole('button', { name: 'Dismiss notification' });
+	await expect(timer).toHaveCSS('animation-duration', '8s');
+	await dismiss.focus();
+	await expect(timer).toHaveCSS('animation-play-state', 'paused');
+	await dismiss.click();
 	await expect(errorToast).toHaveCount(0);
-	await expect(page.getByRole('status').filter({ hasText: /Exported better-music-library/ })).toBeVisible();
+	await exportButton.click();
+	await expect(page.getByRole('status').filter({ hasText: 'Library exported' })).toContainText(
+		'better-music-library',
+	);
 	expect(navigations).toEqual([]);
 });
 
@@ -140,14 +149,15 @@ test('keeps import validation and JSON export available from the settings rows',
 	const chooser = await chooserPromise;
 	await chooser.setFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{') });
 	await expect(page.getByRole('alert').filter({ hasText: /JSON/i })).toBeVisible();
+	await expect(page.getByText('Library imported', { exact: true })).toHaveCount(0);
 
 	const downloadPromise = page.waitForEvent('download');
 	await page.getByRole('button', { name: 'Export library' }).click();
 	const download = await downloadPromise;
 	expect(download.suggestedFilename()).toMatch(/^better-music-library-\d{4}-\d{2}-\d{2}\.json$/);
-	await expect(
-		page.getByRole('status').filter({ hasText: `Downloaded ${download.suggestedFilename()}` }),
-	).toBeVisible();
+	await expect(page.getByRole('status').filter({ hasText: 'Library downloaded' })).toContainText(
+		download.suggestedFilename(),
+	);
 	const path = await download.path();
 	expect(JSON.parse(await readFile(path, 'utf8'))).toMatchObject({
 		format_version: 3,
@@ -238,7 +248,11 @@ test('import overwrites matching records and keeps other albums', async ({ page 
 	await expect(review.getByText('library.json', { exact: true })).toBeVisible();
 	await expect(review.getByText('10-point ratings will be converted')).toHaveCount(0);
 	await expect(chart.getByTitle('5 stars, 1 album')).toBeVisible();
+	const importToast = page.getByRole('status').filter({ hasText: 'Library imported' });
+	await expect(importToast).toHaveCount(0);
 	await review.getByRole('button', { name: 'Import and overwrite' }).click();
+	await expect(importToast.locator('[data-toast-countdown]')).toBeVisible();
+	await importToast.getByRole('button', { name: 'Dismiss notification' }).click();
 	await expect(page.getByText(/Added: 1\. Overwritten: 2\./)).toBeVisible();
 	await expect(chart.getByTitle('1 star, 2 albums')).toBeVisible();
 	await expect(chart.getByTitle('5 stars, 0 albums')).toBeVisible();

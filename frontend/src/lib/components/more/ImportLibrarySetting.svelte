@@ -3,7 +3,9 @@
 	import ModalShell from '$lib/components/common/ModalShell.svelte';
 	import { sessionGuard } from '$lib/scripts/auth';
 	import { importLibrary, parseLibraryImport, type ImportedLibrary } from '$lib/scripts/library-import';
+	import { getLibraryNotice } from '$lib/scripts/library-notice';
 
+	const notify = getLibraryNotice();
 	let dialog = $state<HTMLDialogElement>();
 	let selected = $state.raw<{
 		fileName: string;
@@ -61,6 +63,7 @@
 			feedback = {
 				message: `Added: ${result.added}. Overwritten: ${result.updated}. Changes are saved on this device and queued for sync.`,
 			};
+			notify({ kind: 'success', title: 'Library imported', pathname: '/more' });
 		} catch (value) {
 			reportError(value);
 		} finally {

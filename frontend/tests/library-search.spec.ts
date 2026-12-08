@@ -84,14 +84,41 @@ test('desktop Listen places Next up left of the sortable queue and opens album d
 	).toBeEnabled();
 	await expect(queue.getByRole('button')).toHaveCount(0);
 	await rows.first().getByRole('link', { name: 'View First Album' }).click();
-	await page.getByRole('button', { name: 'Add rating' }).click();
+	await page.getByRole('button', { name: 'Mark as listened' }).click();
 	const dialog = page.getByRole('dialog');
 	await expect(dialog.getByRole('heading', { name: 'Edit Album' })).toBeVisible();
 	await dialog.getByRole('button', { name: 'Save changes' }).click();
 	await expect(dialog).not.toBeVisible();
+	const toast = page.getByRole('status').filter({ hasText: 'Album marked as listened' });
+	await expect(toast).toContainText('First Album · Test Artist');
+	await expect(toast.locator('[data-toast-countdown]')).toHaveCSS('animation-duration', '4.5s');
 	await page.getByRole('link', { name: 'Go back' }).click();
 	await expect(rows).toHaveCount(1);
 	await expect(rows.first()).toContainText('Second Album');
+});
+
+test('the mobile info toast counts down along its bottom edge and dismisses', async ({ page, context }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await mockLibrary(page, queueAlbums);
+	await page.goto('/listen');
+	await expect(page.getByRole('list', { name: 'Listening queue' }).getByRole('listitem')).toHaveCount(2);
+	await context.setOffline(true);
+
+	const toast = page.getByRole('status').filter({ hasText: 'You’re offline' });
+	await expect(toast).toContainText('Showing your saved library');
+	const toastBounds = await bounds(toast);
+	const dock = await bounds(page.getByRole('navigation', { name: 'Library', exact: true }));
+	expect(toastBounds.y + toastBounds.height).toBeLessThan(dock.y);
+
+	const timer = toast.locator('[data-toast-countdown]');
+	await expect(timer).toHaveCSS('animation-name', 'library-toast-countdown');
+	await expect(timer).toHaveCSS('transform-origin', '0px 1px');
+	const timerBounds = await bounds(timer);
+	expect(timerBounds.y + timerBounds.height).toBeCloseTo(toastBounds.y + toastBounds.height);
+	await expect
+		.poll(async () => timer.evaluate((element) => parseFloat(getComputedStyle(element).scale)))
+		.toBeLessThan(0.95);
+	await expect(toast).toHaveCount(0, { timeout: 7500 });
 });
 
 test('desktop Listen keeps Next up visible while the page scrolls the queue', async ({ page }) => {

@@ -15,6 +15,7 @@
 	--bm-secondary: #334553;
 	--bm-secondary-text: var(--bm-text);
 	--bm-accent: #86c5e3;
+	--bm-warm-accent: #ffb99f;
 	--bm-nav-active: var(--bm-secondary);
 	--bm-rating-filled: var(--bm-accent);
 }
@@ -102,12 +103,22 @@
 	@apply focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-(--bm-accent);
 }
 
+@keyframes library-toast-countdown {
+	to {
+		scale: 0 1;
+	}
+}
+
 @utility library-primary-action {
 	@apply bg-(--bm-primary)! text-(--bm-primary-text)! hover:brightness-95;
 }
 
 @utility library-secondary-action {
 	@apply border-transparent! bg-(--bm-secondary)! text-(--bm-secondary-text)! hover:brightness-110;
+}
+
+@utility library-stat-card {
+	@apply flex min-w-0 flex-col items-center justify-center gap-2 rounded-xl p-3 text-center sm:gap-3 sm:p-4;
 }
 
 @utility more-setting-row {

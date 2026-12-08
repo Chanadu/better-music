@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { Toast } from 'flowbite-svelte';
 	import LibrarySortRow from '$lib/components/common/LibrarySortRow.svelte';
 	import MediaThumbnail from '$lib/components/common/MediaThumbnail.svelte';
 	import VirtualLibraryList from '$lib/components/common/VirtualLibraryList.svelte';
@@ -87,7 +86,8 @@
 	let draggedAlbumId = $state<string>();
 	let previewOffset = $state({ x: 0, y: 0 });
 	let hasPodium = $derived(showPodium && (allItems.length > 0 || placement.custom || placement.loadError));
-	let overlap = $derived(hasPodium && items.length > 0 && !placement.loadError);
+	let podiumError = $derived(placement.saveError || (placement.loadError ? 'Could not load your podium.' : ''));
+	let overlap = $derived(hasPodium && items.length > 0 && !podiumError);
 	let podium = $state<HTMLElement>();
 	let scrollProgress = $state(0);
 	const podiumFade = $derived(dragSource ? 0 : scrollProgress);
@@ -179,25 +179,6 @@
 		{/snippet}
 	</DragOverlay>
 
-	{#if placement.saveError}
-		<Toast
-			dismissable={false}
-			class="fixed inset-x-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-50 mx-auto w-auto max-w-sm border border-(--bm-text)/25 bg-(--bm-canvas) text-(--bm-text) shadow-lg lg:right-6 lg:bottom-6 lg:left-auto"
-		>
-			<div class="flex flex-wrap items-center gap-2">
-				<p class="min-w-0 flex-1">{placement.saveError}</p>
-				<button
-					type="button"
-					disabled={placement.saving}
-					onclick={placement.retry}
-					class="min-h-9 rounded-md px-2 font-semibold text-(--bm-primary) hover:underline disabled:opacity-50"
-				>
-					Retry
-				</button>
-			</div>
-		</Toast>
-	{/if}
-
 	<div
 		{@attach (node) => {
 			function keepAlbumDrag(event: TouchEvent) {
@@ -222,9 +203,12 @@
 				bind:section={podium}
 			/>
 
-			{#if placement.loadError}
-				<div class="my-3 flex flex-wrap items-center gap-2 rounded-md bg-(--bm-secondary) px-3 py-2 text-sm">
-					<p role="status">Could not load your podium.</p>
+			{#if podiumError}
+				<div
+					role={placement.saveError ? 'alert' : 'status'}
+					class="my-3 flex flex-wrap items-center gap-2 rounded-md bg-(--bm-secondary) px-3 py-2 text-sm"
+				>
+					<p class="min-w-0 wrap-anywhere">{podiumError}</p>
 					<button
 						type="button"
 						disabled={placement.saving}
@@ -240,7 +224,7 @@
 		{#if items.length}
 			<AlbumHistoryDropZone
 				active={dragSource === 'podium' && !placement.disabled}
-				separated={hasPodium && !placement.loadError}
+				separated={hasPodium && !podiumError}
 			>
 				<LibrarySortRow
 					columns={historyColumns}

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { isLibraryName } from '$lib/scripts/library-validation';
+	import { getLibraryNotice } from '$lib/scripts/library-notice';
 	import { online } from 'svelte/reactivity/window';
 	import SpotifyIcon from '$lib/components/icons/SpotifyIcon.svelte';
 	import ListenedFields from '$lib/components/create/ListenedFields.svelte';
@@ -24,6 +25,7 @@
 		onupdated?: (album: Album) => void;
 		onsave: (payload: UpdateAlbumRequest) => Promise<Album>;
 	} = $props();
+	const notify = getLibraryNotice();
 
 	let title = $state('');
 	let coverUrl = $state('');
@@ -154,9 +156,19 @@
 				listened_at: listened ? listenedAt || null : undefined,
 			};
 
+			const wasListened = album.listened;
+			const artistName = artist.name;
 			const updated = await onsave(payload);
 
 			dialog?.close();
+			if (!wasListened && updated.listened) {
+				notify({
+					kind: 'success',
+					title: 'Album marked as listened',
+					detail: `${updated.title} · ${artistName}`,
+					album: { title: updated.title, coverUrl: updated.cover_url ?? undefined },
+				});
+			}
 			onupdated?.(updated);
 		} catch (e) {
 			error = formatError(e, 'Failed to save album');

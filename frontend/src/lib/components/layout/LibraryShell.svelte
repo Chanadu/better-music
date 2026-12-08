@@ -2,11 +2,15 @@
 	import type { Snippet } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { page } from '$app/state';
+	import { afterNavigate } from '$app/navigation';
+	import { database } from '$lib/scripts/database';
+	import { setLibraryNotice, type LibraryNotice } from '$lib/scripts/library-notice';
 	import { tabIndex, type TabHref } from '$lib/scripts/library-navigation';
 	import type { LibraryScrollPositions } from '$lib/scripts/library-scroll';
 	import LibraryPager from './LibraryPager.svelte';
 	import StorageErrorAlert from '$lib/components/common/StorageErrorAlert.svelte';
 	import LibraryNavigation from '$lib/components/navigation/LibraryNavigation.svelte';
+	import LibraryToast from '$lib/components/common/LibraryToast.svelte';
 
 	let {
 		children,
@@ -18,6 +22,18 @@
 		onStorageRetry: () => Promise<unknown>;
 	} = $props();
 	const desktop = new MediaQuery('(min-width: 64rem)');
+	let notice = $state.raw<LibraryNotice>();
+	setLibraryNotice((next) => {
+		if (!next.pathname || next.pathname === page.url.pathname) notice = next;
+		return () => {
+			if (notice === next) notice = undefined;
+		};
+	});
+
+	afterNavigate(() => {
+		if (notice?.pathname && notice.pathname !== page.url.pathname) notice = undefined;
+	});
+
 	let usePager = $derived(!desktop.current && tabIndex(page.url.pathname) >= 0);
 	let dockPreview = $state<TabHref>();
 	const positions: LibraryScrollPositions = {};
@@ -48,6 +64,16 @@
 		return () => node.removeEventListener('contextmenu', handleContextMenu);
 	}
 </script>
+
+<svelte:window
+	onoffline={() => {
+		if ($database && (!notice || notice.kind === 'info'))
+			notice = { kind: 'info', title: 'You’re offline', detail: 'Showing your saved library' };
+	}}
+	ononline={() => {
+		if (notice?.kind === 'info') notice = undefined;
+	}}
+/>
 
 <div
 	data-library-shell
@@ -89,4 +115,16 @@
 			{@render children()}
 		{/if}
 	</main>
+
+	{#if notice}
+		{@const active = notice}
+		{#key active}
+			<LibraryToast
+				notice={active}
+				ondismiss={() => {
+					if (notice === active) notice = undefined;
+				}}
+			/>
+		{/key}
+	{/if}
 </div>

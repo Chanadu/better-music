@@ -1,13 +1,23 @@
 <script lang="ts">
 	import { Star } from '@lucide/svelte';
 
-	let { rating, size = 14, decorative = false }: { rating: number; size?: number; decorative?: boolean } = $props();
+	let {
+		rating,
+		size = 14,
+		decorative = false,
+		class: className,
+	}: {
+		rating: number;
+		size?: number;
+		decorative?: boolean;
+		class?: string;
+	} = $props();
 </script>
 
 {#if !decorative}
 	<span class="sr-only">{rating} out of 5 stars</span>
 {/if}
-<span class="flex gap-0.5" aria-hidden="true">
+<span class={['flex', className ?? 'gap-0.5']} aria-hidden="true">
 	{#each [0, 1, 2, 3, 4] as index (index)}
 		{@const fill = rating - index}
 		<span class="relative">

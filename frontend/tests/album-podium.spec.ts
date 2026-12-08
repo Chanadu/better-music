@@ -260,8 +260,8 @@ test('a drag from deep in the list auto-scrolls to the podium without fading the
 	await expect(surface).toHaveCSS('opacity', '0');
 });
 
-test('a failed podium save appears in a toast and can be retried', async ({ page }) => {
-	const { row, podium, first } = await openAlbums(page);
+test('a failed podium save appears inline and can be retried', async ({ page }) => {
+	const { row, first } = await openAlbums(page);
 	let fail = true;
 	await page.route('**/api/account/album-podium', async (route) => {
 		if (route.request().method() !== 'PUT' || !fail) return route.fallback();
@@ -270,12 +270,12 @@ test('a failed podium save appears in a toast and can be retried', async ({ page
 	});
 
 	await row.press('1');
-	const toast = page.getByRole('alert').filter({ hasText: 'Could not save the podium.' });
-	await expect(toast).toBeVisible();
-	await expect(podium.getByText('Could not save the podium.')).toHaveCount(0);
-	await toast.getByRole('button', { name: 'Retry' }).click();
+	const alert = page.getByRole('alert').filter({ hasText: 'Could not save the podium.' });
+	await expect(alert).toBeVisible();
+	await expect(page.locator(':popover-open').getByRole('alert')).toHaveCount(0);
+	await alert.getByRole('button', { name: 'Retry' }).click();
 	await expect(first.getByRole('link', { name: /Fourth Album/ })).toBeVisible();
-	await expect(toast).toHaveCount(0);
+	await expect(alert).toHaveCount(0);
 });
 
 test('clearing a search with no matches restores the list without changing the podium', async ({ page }) => {
