@@ -2,7 +2,7 @@
 	import { Check } from '@lucide/svelte';
 	import { Button } from 'flowbite-svelte';
 	import RatingStars from '$lib/components/common/RatingStars.svelte';
-	import SpotifyIcon from '$lib/components/icons/SpotifyIcon.svelte';
+	import SpotifyLink from '$lib/components/common/SpotifyLink.svelte';
 	import type { Album } from '$lib/scripts/types';
 
 	let { album, onmarklistened }: { album: Album; onmarklistened: () => void } = $props();
@@ -26,14 +26,6 @@
 	{/if}
 
 	{#if album.spotify_id}
-		<a
-			href={`https://open.spotify.com/album/${encodeURIComponent(album.spotify_id)}`}
-			target="_blank"
-			rel="noreferrer"
-			class="ms-auto inline-flex min-h-11 items-center gap-2 rounded-lg font-semibold text-(--bm-primary) hover:text-(--bm-text) max-lg:hover:underline lg:bg-(--bm-primary) lg:px-3.5 lg:text-(--bm-primary-text) lg:hover:text-(--bm-primary-text) lg:hover:brightness-95"
-		>
-			<SpotifyIcon branded={false} class="size-5 max-lg:text-(--bm-accent)" />
-			Spotify
-		</a>
+		<SpotifyLink entity="album" id={album.spotify_id} />
 	{/if}
 </div>

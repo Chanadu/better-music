@@ -49,7 +49,8 @@ func TestSpotifySearchLimits(test *testing.T) {
 		{"1", 1, false},
 		{"10", 10, false},
 		{"0", 0, true},
-		{"11", 0, true},
+		{"15", 15, false},
+		{"16", 0, true},
 		{"bad", 0, true},
 		{"1.5", 0, true},
 	} {
@@ -57,6 +58,47 @@ func TestSpotifySearchLimits(test *testing.T) {
 		if got != testCase.want || (err != nil) != testCase.bad {
 			test.Errorf("%q got %d %v", testCase.raw, got, err)
 		}
+	}
+}
+
+func TestSpotifySearchPaginates(test *testing.T) {
+	for _, kind := range []string{"albums", "artists"} {
+		test.Run(kind, func(test *testing.T) {
+			var pages int
+			handler := spotifyHandler(func(request *http.Request) (*http.Response, error) {
+				if request.URL.String() == spotifyAuthURL {
+					return spotifyResponse(200, `{"access_token":"token","expires_in":3600}`), nil
+				}
+				pages++
+				query := request.URL.Query()
+				switch pages {
+				case 1:
+					if query.Get("limit") != "10" || query.Get("offset") != "" {
+						test.Errorf("first page query: %v", query)
+					}
+					return spotifyResponse(200, `{"`+kind+`":{"next":"https://api.spotify.com/v1/search?offset=10","items":[`+
+						strings.Repeat(`{"id":"first"},`, 9)+`{"id":"tenth"}]}}`), nil
+				case 2:
+					if query.Get("limit") != "5" || query.Get("offset") != "10" {
+						test.Errorf("second page query: %v", query)
+					}
+					return spotifyResponse(200, `{"`+kind+`":{"items":[`+
+						strings.Repeat(`{"id":"more"},`, 4)+`{"id":"last"}]}}`), nil
+				default:
+					test.Fatalf("unexpected page %d", pages)
+					return nil, nil
+				}
+			})
+
+			identity := createAccount(test, handler, "spotify-paged@test.example").Identity
+			mux := http.NewServeMux()
+			handler.RegisterAPI(mux)
+			response := request(handler, mux.ServeHTTP, "GET", "/api/spotify/search/"+kind+"?q=music&limit=15", "", identity, nil)
+			status(test, response, 200)
+			if pages != 2 || strings.Count(response.Body.String(), `"id":`) != 15 || !strings.Contains(response.Body.String(), `"id":"last"`) {
+				test.Fatalf("pages: %d, body: %s", pages, response.Body.String())
+			}
+		})
 	}
 }
 
@@ -220,7 +262,7 @@ func TestSpotifyEndpoints(test *testing.T) {
 
 			status(test, request(apiHandler, mux.ServeHTTP, "GET", lookup, "", identity, nil), 200)
 
-			for _, query := range []string{"", "?q=music&limit=11", "?q=music&limit=1.5"} {
+			for _, query := range []string{"", "?q=music&limit=16", "?q=music&limit=1.5"} {
 				status(test, request(apiHandler, mux.ServeHTTP, "GET", search+query, "", identity, nil), 400)
 			}
 

@@ -1,5 +1,4 @@
 <script lang="ts">
-	import DeleteIcon from '$lib/components/icons/DeleteIcon.svelte';
 	import ModalShell from './ModalShell.svelte';
 
 	let {
@@ -27,63 +26,47 @@
 		onconfirm: () => void;
 		onclose?: (event: Event) => void;
 	} = $props();
+	const titleId = $props.id();
+	const descriptionId = `${titleId}-description`;
 </script>
 
 <ModalShell
 	bind:dialog
-	class="max-w-md"
+	labelledBy={titleId}
+	describedBy={messages.length ? descriptionId : undefined}
+	class="max-w-sm"
 	backdropDisabled={busy}
 	{onclose}
-	oncancel={(event) => busy && event.preventDefault()}
 >
-	<div class="bg-error/15 text-error mx-auto mb-4 flex size-14 items-center justify-center rounded-full">
-		<DeleteIcon class="size-7" />
-	</div>
-
-	<h2 class="text-center text-xl font-semibold">
-		{title}
-	</h2>
-
+	<h2 id={titleId} class="text-center text-xl font-semibold">{title}</h2>
 	{#if messages.length}
-		<div class="text-base-content/70 mt-2 space-y-2 text-center">
+		<div id={descriptionId} class="mt-2 space-y-2 text-center text-sm text-(--bm-text-muted)">
 			{#each messages as message}
-				<p>
-					{message}
-				</p>
+				<p class="wrap-anywhere">{message}</p>
 			{/each}
 		</div>
 	{/if}
-
 	{#if disabledReason}
-		<div class="alert alert-warning alert-soft mt-5" role="status">
-			<span>
-				{disabledReason}
-			</span>
-		</div>
+		<p class="mt-4 rounded-lg bg-(--bm-secondary) p-3 text-sm" role="status">{disabledReason}</p>
 	{/if}
-
 	{#if error}
-		<div class="alert alert-error alert-soft mt-5" role="alert">
-			<span>
-				{error}
-			</span>
-		</div>
+		<p class="mt-4 rounded-lg bg-(--bm-danger)/10 p-3 text-sm text-(--bm-danger)" role="alert">{error}</p>
 	{/if}
-
-	<div class="modal-action grid grid-cols-2 gap-3">
+	<div class="mt-5 grid grid-cols-2 gap-2.5">
 		<form method="dialog">
-			<button class="btn hover-lift btn-error w-full" disabled={busy}> Cancel </button>
+			<!-- svelte-ignore a11y_autofocus -->
+			<button
+				class="library-dialog-button w-full bg-(--bm-secondary) hover:brightness-110"
+				disabled={busy}
+				autofocus>Cancel</button
+			>
 		</form>
-
 		<button
 			type="button"
-			class="btn hover-lift btn-error"
+			class="library-dialog-button bg-(--bm-danger) text-(--bm-danger-text) hover:brightness-95"
 			disabled={busy || disabled || Boolean(disabledReason)}
 			onclick={onconfirm}
 		>
-			{#if busy}
-				<span class="loading loading-sm"> </span>
-			{/if}
 			{busy ? busyLabel : confirmLabel}
 		</button>
 	</div>

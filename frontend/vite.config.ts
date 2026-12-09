@@ -10,8 +10,8 @@ const manifest: Partial<ManifestOptions> = {
 	start_url: '/',
 	scope: '/',
 	display: 'standalone',
-	background_color: '#0f172a',
-	theme_color: '#0f172a',
+	background_color: '#20272e',
+	theme_color: '#20272e',
 	icons: [
 		{
 			src: '/pwa-icon-192.png',

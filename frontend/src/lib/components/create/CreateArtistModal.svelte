@@ -4,23 +4,26 @@
 	import ManualArtistForm from './ManualArtistForm.svelte';
 	import FormModalShell from './FormModalShell.svelte';
 	import SpotifySearch from './SpotifySearch.svelte';
+	import SpotifyFormActions from './SpotifyFormActions.svelte';
+	import FormRecordPreview from './FormRecordPreview.svelte';
 	import { artistsLibrary } from '$lib/scripts/database';
 	import { markArtistAsNew } from '$lib/scripts/newly-added';
 	import type { SpotifyRow as Row } from '$lib/scripts/types';
 
 	let { dialog = $bindable(), onclose }: { dialog?: HTMLDialogElement; onclose?: () => void } = $props();
 
-	let tab = $state<'manual' | 'spotify'>(online.current === false ? 'manual' : 'spotify');
+	let searching = $state(false);
+	let linked = $state<Row>();
 	let name = $state('');
 	let selected = $state<Row | undefined>();
 	let error = $state('');
 	let saving = $state(false);
-	let spotify: SpotifySearch;
+
 	$effect(() => {
-		if (online.current === false && tab === 'spotify') tab = 'manual';
+		if (online.current === false) searching = false;
 	});
 
-	let canSave = $derived(!saving && (tab === 'spotify' ? Boolean(selected) : isLibraryName(name)));
+	let canSave = $derived(!saving && isLibraryName(name));
 
 	function formatError(value: unknown) {
 		const text = value instanceof Error ? value.message : 'Failed to save artist';
@@ -28,11 +31,11 @@
 	}
 
 	function reset() {
-		tab = online.current === false ? 'manual' : 'spotify';
+		searching = false;
+		linked = undefined;
 		name = '';
 		selected = undefined;
 		error = '';
-		spotify?.reset();
 	}
 
 	async function save() {
@@ -42,14 +45,13 @@
 		error = '';
 
 		try {
-			const artist = await artistsLibrary.create(
-				tab === 'manual' ?
-					{ name: name.trim() }
-				:	{ name: selected!.name, cover_url: selected!.imageUrl, spotify_id: selected!.id },
-			);
+			const artist = await artistsLibrary.create({
+				name: name.trim(),
+				cover_url: linked?.imageUrl,
+				spotify_id: linked?.id,
+			});
 			markArtistAsNew(artist.id);
 			dialog?.close();
-			reset();
 		} catch (e) {
 			console.error('Failed to save artist', e);
 			error = formatError(e);
@@ -59,32 +61,44 @@
 	}
 </script>
 
-<FormModalShell bind:dialog title="Artist" {error} {saving} {canSave} onsave={save} {onclose}>
-	<div role="tablist" class="tabs tabs-border">
-		<input
-			type="radio"
-			name="artist_modal_tabs"
-			role="tab"
-			class="tab hover-lift flex-1"
-			aria-label="Manual"
-			value="manual"
-			bind:group={tab}
-		/>
-		<div role="tabpanel" class="tab-content px-2 pt-4">
+<FormModalShell
+	bind:dialog
+	title={searching ? 'Search Spotify' : 'Add artist'}
+	saveLabel={searching ? 'Use this artist' : 'Add artist'}
+	layout={searching ? 'workflow' : 'sheet'}
+	error={searching ? '' : error}
+	{saving}
+	canSave={searching ? Boolean(selected) : canSave}
+	onback={searching ? () => (searching = false) : undefined}
+	onsave={searching ?
+		() => {
+			if (!selected) return;
+			linked = selected;
+			name = selected.name;
+			searching = false;
+		}
+	:	save}
+	onclose={() => {
+		reset();
+		onclose?.();
+	}}
+>
+	{#if searching}
+		<SpotifySearch type="artist" bind:selected />
+	{:else}
+		<div class="grid gap-3.5">
 			<ManualArtistForm bind:name />
+			{#if linked}
+				<FormRecordPreview title={linked.name} coverUrl={linked.imageUrl} />
+			{/if}
+			<SpotifyFormActions
+				linked={Boolean(linked)}
+				onclear={() => (linked = undefined)}
+				onsearch={() => {
+					selected = linked;
+					searching = true;
+				}}
+			/>
 		</div>
-
-		<input
-			type="radio"
-			name="artist_modal_tabs"
-			role="tab"
-			class="tab hover-lift flex-1"
-			aria-label="Spotify"
-			disabled={online.current === false}
-			value="spotify"
-			bind:group={tab}
-		/>
-
-		<SpotifySearch bind:this={spotify} type="artist" bind:selected />
-	</div>
+	{/if}
 </FormModalShell>

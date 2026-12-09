@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { albums, bounds, mockLibrary, openAlbums } from './support/library';
+import { albums, mockLibrary, openAlbums } from './support/library';
 
 test('Albums renders a window of history rows on desktop and mobile', async ({ page }) => {
 	const library = Array.from({ length: 350 }, (_, index) => ({
@@ -49,45 +49,24 @@ test('mobile sorting uses the header and desktop sorting uses the column headers
 	await page.setViewportSize({ width: 390, height: 1000 });
 	const search = page.getByRole('button', { name: 'Show album search' });
 	await expect(search).toBeVisible();
-	const closedSearch = await bounds(search);
-	const closedSort = await bounds(sort);
 	await sort.click();
-	const group = page
-		.locator('[data-library-controls]')
-		.getByRole('group', { name: 'Album sorting', includeHidden: true });
-	await expect.poll(async () => (await bounds(group)).width).toBeGreaterThan(250);
-	const openSort = page.getByRole('button', { name: 'Close album sorting' });
-	await expect.poll(async () => (await bounds(openSort)).x).toBeLessThan(closedSort.x - 200);
-	const tray = group.locator('..');
-	await expect
-		.poll(async () => {
-			const box = await bounds(tray);
-			return box.x + box.width;
-		})
-		.toBeCloseTo(closedSort.x + closedSort.width);
-	await expect.poll(async () => (await bounds(search)).x).toBeLessThan(closedSearch.x - 100);
-	await expect
-		.poll(async () => {
-			const icon = await bounds(search);
-			return icon.x + icon.width - (await bounds(group.locator('..'))).x;
-		})
-		.toBeLessThanOrEqual(1);
-	await expect(group.locator('..')).toHaveCSS('transition-duration', '0.2s');
+	const group = page.getByRole('group', { name: 'Album sorting' });
+	await expect(group.locator('../..')).toHaveCSS('transition-property', 'width');
+	await expect(search).toBeVisible();
 	const rating = group.getByRole('button', { name: /^Sort by Rating/ });
 	await rating.click();
 	await expect(rows.first()).toContainText('First Album');
+	await expect(rating).toHaveAttribute('aria-pressed', 'true');
 	await rating.click();
 	await expect(rows.first()).toContainText('Fourth Album');
-	await rating.press('Escape');
-	await expect(group.locator('..')).toHaveAttribute('inert');
-	await expect(group.locator('..')).toHaveCSS('opacity', '0');
+	await page.keyboard.press('Escape');
+	await expect(group).toHaveCount(0);
 	await expect(sort).toBeFocused();
-	await expect.poll(async () => (await bounds(sort)).x).toBeCloseTo(closedSort.x);
 
 	await sort.click();
 	await search.click();
 	await expect(page.getByPlaceholder('Search albums').filter({ visible: true })).toBeFocused();
-	await expect(group.locator('..')).toHaveAttribute('inert');
+	await expect(group).toHaveCount(0);
 
 	await page.setViewportSize({ width: 1280, height: 1000 });
 	await expect(sort).toHaveCount(0);
@@ -125,43 +104,135 @@ test('a queue-only library shows the empty Albums state', async ({ page }) => {
 	await expect(page.getByRole('link', { name: /First Album/ })).toHaveCount(0);
 });
 
-test('album actions slide open on mobile and are always visible on desktop', async ({ page }) => {
-	await page.setViewportSize({ width: 390, height: 844 });
+test('desktop album actions open directly and restore focus', async ({ page }) => {
 	const [album] = albums;
 	await mockLibrary(page, [album]);
 	await page.goto(`/album?id=${album.id}&artist_id=${album.artist_id}`);
 
-	const toggle = page.getByRole('button', { name: 'Album actions', exact: true });
-	const close = page.getByRole('button', { name: 'Close album actions' });
-	const tray = page.getByRole('button', { name: /^(Close )?album actions$/i }).locator('..');
 	const edit = page.getByRole('button', { name: 'Edit album', exact: true });
 	const remove = page.getByRole('button', { name: 'Delete album', exact: true });
-	await expect(edit).toHaveCount(0);
-	await expect(tray).toHaveCSS('transition-property', 'width');
-	await expect(tray).toHaveCSS('width', '44px');
-	await toggle.click();
-	await expect(close).toHaveAttribute('aria-expanded', 'true');
-	await expect(tray).toHaveCSS('width', '132px');
-	await expect(edit).toBeFocused();
-	await edit.press('Escape');
-	await expect(toggle).toBeFocused();
-	await expect(edit).toHaveCount(0);
-
-	await toggle.click();
-	await edit.click();
-	await expect(page.getByRole('dialog').getByRole('heading', { name: 'Edit Album' })).toBeVisible();
-	await page.keyboard.press('Escape');
-	await expect(page.getByRole('dialog')).toHaveCount(0);
-	await close.click();
-
-	await page.emulateMedia({ reducedMotion: 'reduce' });
-	await expect(tray).toHaveCSS('transition-property', 'none');
-	await page.emulateMedia({ reducedMotion: 'no-preference' });
-
-	await page.setViewportSize({ width: 1280, height: 1000 });
-	await expect(tray).toHaveCount(0);
 	await expect(edit).toBeVisible();
 	await expect(remove).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Album actions' })).toHaveCount(0);
+	await edit.click();
+	await expect(page.getByRole('dialog', { name: 'Edit album' })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(edit).toBeFocused();
+
 	await remove.click();
-	await expect(page.getByRole('dialog').getByRole('heading', { name: /^Delete album/ })).toBeVisible();
+	const confirmation = page.getByRole('dialog', { name: 'Delete album?' });
+	await expect(confirmation.getByRole('button', { name: 'Cancel' })).toBeFocused();
+	await confirmation.getByRole('button', { name: 'Cancel' }).click();
+	await expect(remove).toBeFocused();
+});
+
+test.describe('on a touchscreen', () => {
+	test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 700 } });
+
+	test('opens and saves album edits by touch with the artist fixed', async ({ page }) => {
+		const [album] = albums;
+		await mockLibrary(page, [album]);
+		await page.route('**/api/sync/albums/push', (route) => route.fulfill({ json: [] }));
+		await page.goto(`/album?id=${album.id}&artist_id=${album.artist_id}`);
+
+		await page.getByRole('button', { name: 'Album actions' }).tap();
+		const edit = page.getByRole('button', { name: 'Edit album', exact: true });
+		await edit.tap();
+		const dialog = page.getByRole('dialog', { name: 'Edit album' });
+		await expect(dialog).toBeVisible();
+		await expect(dialog.getByRole('combobox')).toHaveCount(0);
+		await expect(dialog.getByRole('textbox', { name: 'Artist', exact: true })).toHaveCount(0);
+		await expect(dialog.locator('dd')).toHaveText('Test Artist');
+		await dialog.getByRole('textbox', { name: 'Album title' }).fill('Updated by touch');
+		await dialog.getByRole('button', { name: 'Save changes' }).tap();
+		await expect(dialog).toBeHidden();
+		await expect(page.getByRole('heading', { name: 'Updated by touch' })).toBeVisible();
+	});
+
+	test('slides open just Edit and Delete and restores focus after cancellation', async ({ page }) => {
+		const [album] = albums;
+		await mockLibrary(page, [album]);
+		await page.goto(`/album?id=${album.id}&artist_id=${album.artist_id}`);
+		const trigger = page.getByRole('button', { name: 'Album actions' });
+		const edit = page.getByRole('button', { name: 'Edit album', exact: true });
+		const remove = page.getByRole('button', { name: 'Delete album', exact: true });
+		await expect(edit).toHaveCount(0);
+		await trigger.tap();
+		const collapse = page.getByRole('button', { name: 'Close album actions' });
+		const tray = collapse.locator('..');
+		await expect(tray).toHaveCSS('transition-property', 'width');
+		await expect(tray).toHaveCSS('width', '132px');
+		await expect(tray.getByRole('button')).toHaveCount(3);
+		await expect(edit).toBeFocused();
+		await edit.press('Escape');
+		await expect(trigger).toBeFocused();
+
+		await trigger.tap();
+		await remove.tap();
+		const confirmation = page.getByRole('dialog', { name: 'Delete album?' });
+		await expect(confirmation).toBeVisible();
+		await confirmation.getByRole('button', { name: 'Cancel' }).tap();
+		await expect(remove).toBeFocused();
+	});
+});
+
+for (const width of [320, 1280]) {
+	test(`release-year validation preserves the form layout at ${width}px`, async ({ page }) => {
+		await page.setViewportSize({ width, height: 840 });
+		await mockLibrary(page, albums);
+		await page.goto('/albums');
+		await page.getByRole('button', { name: width < 640 ? 'Create album' : 'Add album' }).click();
+		const dialog = page.getByRole('dialog', { name: 'Add album' });
+		const title = dialog.getByRole('textbox', { name: 'Album title' });
+		const year = dialog.getByRole('textbox', { name: 'Release year' });
+		const notes = dialog.getByRole('textbox', { name: 'Notes (optional)' });
+		const before = await Promise.all([title.boundingBox(), year.boundingBox(), notes.boundingBox()]);
+		await year.fill('34');
+		await expect(year).toHaveAttribute('aria-invalid', 'true');
+		await expect(year).toHaveAccessibleDescription(/1000/);
+		expect(await Promise.all([title.boundingBox(), year.boundingBox(), notes.boundingBox()])).toEqual(before);
+		await year.fill('2004');
+		await expect(year).toHaveAttribute('aria-invalid', 'false');
+	});
+}
+
+test('mobile Spotify search displays 15 results in the dialog scroll', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 760 });
+	await mockLibrary(page, albums);
+	const names = Array.from({ length: 15 }, (_, index) => `Spotify album ${index + 1}`);
+	await page.route('**/api/spotify/search/albums?*', (route) => {
+		const count = Number(new URL(route.request().url()).searchParams.get('limit'));
+		return route.fulfill({
+			json: names.slice(0, count).map((name, index) => ({
+				id: `spotify-${index}`,
+				name,
+				release_date: '2004',
+				images: [],
+				artists: [{ id: 'spotify-artist', name: 'Spotify Artist' }],
+			})),
+		});
+	});
+	await page.goto('/albums');
+	await page.getByRole('button', { name: 'Create album' }).click();
+	await page.getByRole('button', { name: 'Search Spotify' }).click();
+	const spotify = page.getByRole('dialog', { name: 'Search Spotify' });
+	await spotify.getByRole('searchbox').fill('Spotify album');
+	await expect(spotify.getByRole('radio')).toHaveCount(names.length);
+	const results = spotify.getByRole('list');
+	await expect(results).toHaveCSS('overflow-y', 'visible');
+	const action = spotify.getByRole('button', { name: 'Use this album' });
+	const footer = action.locator('..');
+	const resultsPane = results.locator('xpath=ancestor::form/div[1]');
+	await expect(resultsPane).toHaveCSS('overflow-y', 'auto');
+	const paneBounds = await resultsPane.boundingBox();
+	const footerBounds = await footer.boundingBox();
+	expect(paneBounds!.y + paneBounds!.height).toBeLessThanOrEqual(footerBounds!.y);
+
+	const last = results.getByRole('listitem').last();
+	await last.scrollIntoViewIfNeeded();
+	await expect(last).toBeInViewport();
+	await last.getByText('Spotify album 15', { exact: true }).click();
+	await expect(spotify.getByRole('button', { name: 'Use this album' })).toBeInViewport();
+	await spotify.getByRole('button', { name: 'Use this album' }).click();
+	await expect(page.getByRole('textbox', { name: 'Album title' })).toHaveValue('Spotify album 15');
 });

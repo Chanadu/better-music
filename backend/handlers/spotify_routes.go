@@ -18,7 +18,7 @@ type spotifyLookupInput struct {
 
 type spotifySearchInput struct {
 	Query string `query:"q" required:"true"`
-	Limit string `query:"limit" doc:"Integer between 1 and 10. Defaults to 6."`
+	Limit string `query:"limit" doc:"Integer between 1 and 15. Defaults to 6."`
 }
 
 type spotifySearchOutput[T any] struct {

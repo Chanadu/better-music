@@ -2,7 +2,11 @@
 	import { isLibraryName } from '$lib/scripts/library-validation';
 	import { getLibraryNotice } from '$lib/scripts/library-notice';
 	import { online } from 'svelte/reactivity/window';
-	import SpotifyIcon from '$lib/components/icons/SpotifyIcon.svelte';
+	import { tick } from 'svelte';
+	import { ChevronRight } from '@lucide/svelte';
+	import SpotifyFormActions from '$lib/components/create/SpotifyFormActions.svelte';
+	import FormRecordPreview from '$lib/components/create/FormRecordPreview.svelte';
+	import ListeningNotesField from '$lib/components/create/ListeningNotesField.svelte';
 	import ListenedFields from '$lib/components/create/ListenedFields.svelte';
 	import ManualAlbumForm from '$lib/components/create/ManualAlbumForm.svelte';
 	import FormModalShell from '$lib/components/create/FormModalShell.svelte';
@@ -39,9 +43,10 @@
 	let refreshed = $state(false);
 	let saving = $state(false);
 	let refreshing = $state(false);
-	let tab = $state<'details' | 'spotify'>('details');
+	let view = $state<'details' | 'spotify' | 'notes'>('details');
+	let marking = $state(false);
+	let noteDraft = $state('');
 	let selected = $state<Row | undefined>();
-	let spotify = $state<SpotifySearch>();
 
 	function dateInputValue(value?: string | null) {
 		if (!value) return '';
@@ -50,25 +55,36 @@
 	}
 
 	let yearValid = $state(true);
+	let source = $state.raw<Album>();
 
-	let changed = $derived(
-		title.trim() !== album.title ||
-			coverUrl.trim() !== (album.cover_url ?? '') ||
-			spotifyId.trim() !== (album.spotify_id ?? '') ||
-			year !== (album.year?.toString() ?? '') ||
-			comment.trim() !== (album.comment ?? '') ||
-			listened !== album.listened ||
-			(listened && rating !== (album.rating ?? 5)) ||
-			(listened && listenedAt !== dateInputValue(album.listened_at)),
-	);
+	const changes = $derived({
+		title: title.trim() !== source?.title.trim() ? title.trim() : undefined,
+		cover_url: coverUrl.trim() !== (source?.cover_url?.trim() ?? '') ? coverUrl.trim() || null : undefined,
+		spotify_id: spotifyId.trim() !== (source?.spotify_id?.trim() ?? '') ? spotifyId.trim() || null : undefined,
+		year:
+			year !== (source?.year?.toString() ?? '') ?
+				year ? Number(year)
+				:	null
+			:	undefined,
+		comment: comment.trim() !== (source?.comment?.trim() ?? '') ? comment.trim() || null : undefined,
+		listened: listened !== source?.listened ? listened : undefined,
+		rating: listened && (!source?.listened || rating !== (source.rating ?? 5)) ? rating : undefined,
+		listened_at:
+			listened && (!source?.listened || listenedAt !== dateInputValue(source.listened_at)) ?
+				listenedAt || null
+			:	undefined,
+	});
 	$effect(() => {
-		if (online.current === false && tab === 'spotify') tab = 'details';
+		if (online.current === false && view === 'spotify') view = 'details';
 	});
 
-	let canSave = $derived(
-		!saving &&
+	const canSave = $derived(
+		Boolean(source) &&
+			!saving &&
 			!refreshing &&
-			(tab === 'spotify' ? Boolean(selected) : isLibraryName(title) && yearValid && changed),
+			isLibraryName(title) &&
+			(marking || yearValid) &&
+			Object.values(changes).some((value) => value !== undefined),
 	);
 
 	function loadAlbum(current: Album | null | undefined) {
@@ -83,30 +99,30 @@
 		rating = current.rating ?? 5;
 	}
 
-	$effect(() => {
-		loadAlbum(album);
-		error = '';
-		refreshed = false;
-		tab = 'details';
-		selected = undefined;
-	});
-
 	function formatError(value: unknown, fallback: string) {
 		const text = value instanceof Error ? value.message : fallback;
 		return text.charAt(0).toUpperCase() + text.slice(1);
 	}
 
 	function reset() {
+		source = album;
 		loadAlbum(album);
 		error = '';
 		refreshed = false;
-		tab = 'details';
+		view = 'details';
+		marking = false;
 		selected = undefined;
-		spotify?.reset();
+	}
+
+	export async function open() {
+		reset();
+		await tick();
+		if (!dialog?.open) dialog?.showModal();
 	}
 
 	export function markListened() {
 		reset();
+		marking = true;
 		listened = true;
 		const date = new Date();
 		listenedAt = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -138,23 +154,7 @@
 		saving = true;
 		error = '';
 		try {
-			const selectedAlbum = tab === 'spotify' ? selected : undefined;
-			const selectedYear = selectedAlbum?.releaseYear;
-
-			const payload: UpdateAlbumRequest = {
-				artist_id: album.artist_id,
-				title: selectedAlbum?.name ?? title.trim(),
-				cover_url: selectedAlbum?.imageUrl ?? (coverUrl.trim() || null),
-				spotify_id: selectedAlbum?.id ?? (spotifyId.trim() || null),
-				year:
-					selectedYear ? Number(selectedYear)
-					: year ? Number(year)
-					: null,
-				comment: comment.trim() || null,
-				listened,
-				rating: listened ? rating : undefined,
-				listened_at: listened ? listenedAt || null : undefined,
-			};
+			const payload: UpdateAlbumRequest = { artist_id: album.artist_id, ...changes };
 
 			const wasListened = album.listened;
 			const artistName = artist.name;
@@ -180,72 +180,95 @@
 
 <FormModalShell
 	bind:dialog
-	title="Album"
-	headingPrefix="Edit"
-	saveLabel="Save changes"
-	{error}
+	title={view === 'spotify' ?
+		spotifyId ? 'Change Spotify'
+		:	'Search Spotify'
+	: view === 'notes' ? 'Notes'
+	: marking ? 'Mark as listened'
+	: 'Edit album'}
+	saveLabel={view === 'spotify' ? 'Use this album'
+	: view === 'notes' ? 'Done'
+	: marking ? 'Save listen'
+	: 'Save changes'}
+	layout={marking && view === 'details' ? 'sheet' : 'workflow'}
+	error={view === 'details' ? error : ''}
 	{saving}
-	{canSave}
-	onsave={save}
+	busy={refreshing}
+	canSave={view === 'spotify' ? Boolean(selected) : view === 'notes' || canSave}
+	warm={marking && view === 'details'}
+	onback={view === 'details' ? undefined : () => (view = 'details')}
+	onsave={view === 'spotify' ?
+		() => {
+			if (!selected) return;
+			title = selected.name;
+			spotifyId = selected.id;
+			coverUrl = selected.imageUrl ?? coverUrl;
+			year = selected.releaseYear || year;
+			refreshed = false;
+			view = 'details';
+		}
+	: view === 'notes' ?
+		() => {
+			comment = noteDraft;
+			view = 'details';
+		}
+	:	save}
 	onclose={() => {
 		reset();
 		onclose?.();
 	}}
 >
-	<div role="tablist" class="tabs tabs-border">
-		<input
-			type="radio"
-			name="edit_album_modal_tabs"
-			role="tab"
-			class="tab hover-lift flex-1"
-			aria-label="Details"
-			value="details"
-			bind:group={tab}
-		/>
-
-		<div role="tabpanel" class="tab-content px-2 pt-4">
-			<ManualAlbumForm
-				artists={[artist]}
-				artistId={album.artist_id.toString()}
-				bind:name={title}
-				bind:year
-				bind:yearValid
-				bind:comment
-				{coverUrl}
-				lockArtist
-			/>
-
-			{#if album.spotify_id}
+	{#if view === 'spotify'}
+		<div class="grid gap-4">
+			{#if spotifyId}
+				<div class="grid gap-2 border-b border-(--bm-border) pb-4">
+					<p class="text-sm font-medium text-(--bm-text-muted)">Current link</p>
+					<FormRecordPreview {title} artist={artist.name} {coverUrl} />
+				</div>
+			{/if}
+			<SpotifySearch type="album" bind:selected showArtistPicker={false} />
+		</div>
+	{:else if view === 'notes'}
+		<ListeningNotesField bind:value={noteDraft} expanded />
+	{:else}
+		<div class="grid gap-3.5">
+			<FormRecordPreview title={album.title} artist={artist.name} {coverUrl} />
+			{#if !marking}
+				<SpotifyFormActions
+					linked={Boolean(spotifyId)}
+					editing
+					{refreshing}
+					{refreshed}
+					onsearch={() => {
+						selected = undefined;
+						view = 'spotify';
+					}}
+					onrefresh={refreshFromSpotify}
+				/>
+				<ManualAlbumForm
+					artists={[artist]}
+					lockedArtist={artist.name}
+					bind:name={title}
+					bind:year
+					bind:yearValid
+				/>
+			{/if}
+			<ListenedFields bind:listened bind:listenedAt bind:rating showToggle={!marking} />
+			{#if marking}
 				<button
 					type="button"
-					class="btn btn-soft hover-lift mt-4 w-full"
-					disabled={refreshing || online.current === false}
-					onclick={refreshFromSpotify}
+					class="library-menu-item justify-between bg-(--bm-secondary)"
+					onclick={() => {
+						noteDraft = comment;
+						view = 'notes';
+					}}
 				>
-					<SpotifyIcon class="size-5" />
-
-					<span role={refreshed ? 'status' : undefined}>
-						{refreshing ? 'Refreshing from Spotify...'
-						: refreshed ? 'Updated · Save to apply'
-						: 'Refresh from Spotify'}
-					</span>
+					<span class="truncate">{comment.trim() || 'Add note'}</span>
+					<ChevronRight size={17} class="shrink-0" aria-hidden="true" />
 				</button>
+			{:else}
+				<ListeningNotesField bind:value={comment} />
 			{/if}
 		</div>
-
-		<input
-			type="radio"
-			name="edit_album_modal_tabs"
-			role="tab"
-			class="tab hover-lift flex-1"
-			aria-label={album.spotify_id ? 'Change Spotify' : 'Link Spotify'}
-			disabled={online.current === false}
-			value="spotify"
-			bind:group={tab}
-		/>
-
-		<SpotifySearch bind:this={spotify} type="album" bind:selected showArtistPicker={false} />
-	</div>
-
-	<ListenedFields bind:listened bind:listenedAt bind:rating />
+	{/if}
 </FormModalShell>

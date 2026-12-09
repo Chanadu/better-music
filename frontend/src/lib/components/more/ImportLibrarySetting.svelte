@@ -15,6 +15,7 @@
 	const titleId = $props.id();
 	let fileInput: HTMLInputElement;
 	let importing = $state(false);
+	let importError = $state('');
 	let feedback = $state<{ message: string; error?: boolean }>();
 
 	function reportError(value: unknown) {
@@ -53,9 +54,8 @@
 	async function confirmImport() {
 		if (!selected || importing) return;
 		const { source, checkSession } = selected;
-		selected = undefined;
-		dialog?.close();
 		importing = true;
+		importError = '';
 
 		try {
 			checkSession();
@@ -63,9 +63,10 @@
 			feedback = {
 				message: `Added: ${result.added}. Overwritten: ${result.updated}. Changes are saved on this device and queued for sync.`,
 			};
+			dialog?.close();
 			notify({ kind: 'success', title: 'Library imported', pathname: '/more' });
 		} catch (value) {
-			reportError(value);
+			importError = value instanceof Error ? value.message : 'Could not import your library. Please try again.';
 		} finally {
 			importing = false;
 		}
@@ -105,10 +106,14 @@
 <ModalShell
 	bind:dialog
 	labelledBy={titleId}
+	backdropDisabled={importing}
 	onclose={() => {
-		if (!dialog?.open) selected = undefined;
+		if (dialog?.open) return;
+		selected = undefined;
+		importError = '';
 	}}
-	class="w-[calc(100%-2rem)] max-w-md! rounded-2xl! border border-(--bm-text)/15 bg-(--bm-canvas) p-5! text-(--bm-text) shadow-2xl sm:p-6!"
+	layout="sheet"
+	class="max-w-md!"
 >
 	{#if selected}
 		<h2 id={titleId} class="text-xl leading-tight font-semibold tracking-tight">Review import</h2>
@@ -145,20 +150,33 @@
 			<p>Export your library first to keep a backup.</p>
 		</div>
 	{/if}
+	{#if importError}
+		<p role="alert" class="mt-4 rounded-lg bg-(--bm-danger)/10 p-3 text-sm wrap-anywhere text-(--bm-danger)">
+			{importError}
+		</p>
+	{/if}
 	<div class="mt-5 flex flex-wrap justify-end gap-2">
 		<button
 			type="button"
-			class="library-nav-focus min-h-11 rounded-lg px-3 text-sm font-semibold text-(--bm-text-muted) hover:bg-(--bm-secondary)/60 hover:text-(--bm-text)"
+			class="library-dialog-button bg-(--bm-secondary) hover:brightness-110"
+			disabled={importing}
 			onclick={() => dialog?.close()}>Cancel</button
 		>
 		{#if selected}
-			<button type="button" class="more-inline-action more-action-danger min-h-11" onclick={confirmImport}>
-				Import and overwrite
+			<button
+				type="button"
+				class="library-dialog-button bg-(--bm-danger) text-(--bm-danger-text) hover:brightness-95"
+				disabled={importing}
+				onclick={confirmImport}
+			>
+				{importing ? 'Importing…'
+				: importError ? 'Retry import'
+				: 'Import and overwrite'}
 			</button>
 		{:else}
 			<button
 				type="button"
-				class="library-nav-focus inline-flex min-h-11 items-center gap-2 rounded-lg bg-(--bm-primary) px-4 text-sm font-semibold text-(--bm-primary-text) hover:bg-(--bm-accent)"
+				class="library-dialog-button bg-(--bm-primary) text-(--bm-primary-text) hover:brightness-95"
 				onclick={() => {
 					dialog?.close();
 					fileInput.click();

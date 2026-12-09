@@ -177,13 +177,13 @@ export interface UpdatePasswordRequest {
 
 export type SearchSpotifyAlbumsParams = {
 	q: string;
-	/** Integer between 1 and 10. Defaults to 6. */
+	/** Integer between 1 and 15. Defaults to 6. */
 	limit?: string;
 };
 
 export type SearchSpotifyArtistsParams = {
 	q: string;
-	/** Integer between 1 and 10. Defaults to 6. */
+	/** Integer between 1 and 15. Defaults to 6. */
 	limit?: string;
 };
 

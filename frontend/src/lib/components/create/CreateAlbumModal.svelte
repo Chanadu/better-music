@@ -3,8 +3,11 @@
 	import { online } from 'svelte/reactivity/window';
 	import ListenedFields from './ListenedFields.svelte';
 	import ManualAlbumForm from './ManualAlbumForm.svelte';
+	import ListeningNotesField from './ListeningNotesField.svelte';
 	import FormModalShell from './FormModalShell.svelte';
 	import SpotifySearch from './SpotifySearch.svelte';
+	import SpotifyFormActions from './SpotifyFormActions.svelte';
+	import FormRecordPreview from './FormRecordPreview.svelte';
 	import { spotifyApi } from '$lib/scripts/api';
 	import { albumsLibrary, artistsLibrary, database, getDatabaseData, parseEntityId } from '$lib/scripts/database';
 	import { markAlbumAsNew, markArtistAsNew } from '$lib/scripts/newly-added';
@@ -20,13 +23,14 @@
 		initialArtistId?: EntityId;
 	} = $props();
 
-	let tab = $state<'manual' | 'spotify'>(online.current === false ? 'manual' : 'spotify');
+	let searching = $state(false);
+	let linked = $state<Row>();
+	let linkedCredit = $state<SpotifyArtistCredit>();
 	let name = $state('');
 	let selected = $state<Row | undefined>();
 	let selectedSpotifyArtistId = $state('');
 	let error = $state('');
 	let saving = $state(false);
-	let spotify: SpotifySearch;
 	let artists = $state<Artist[]>([]);
 	let albums = $state<Album[]>([]);
 	let artistId = $state('');
@@ -39,15 +43,10 @@
 	let yearValid = $state(true);
 
 	$effect(() => {
-		if (online.current === false && tab === 'spotify') tab = 'manual';
+		if (online.current === false) searching = false;
 	});
 
-	let canSave = $derived(
-		!saving &&
-			(tab === 'spotify' ?
-				Boolean(selected && selectedSpotifyArtistId)
-			:	isLibraryName(name) && Boolean(artistId) && yearValid),
-	);
+	let canSave = $derived(!saving && isLibraryName(name) && Boolean(linkedCredit || artistId) && yearValid);
 
 	$effect(() => {
 		if (initialArtistId && !artistId) artistId = initialArtistId.toString();
@@ -76,7 +75,9 @@
 	}
 
 	function reset() {
-		tab = online.current === false ? 'manual' : 'spotify';
+		searching = false;
+		linked = undefined;
+		linkedCredit = undefined;
 		name = '';
 		selected = undefined;
 		selectedSpotifyArtistId = '';
@@ -87,13 +88,6 @@
 		listened = false;
 		listenedAt = '';
 		rating = 5;
-		spotify?.reset();
-	}
-
-	function getAlbumYear() {
-		if (tab === 'spotify' && selected?.releaseYear) return Number(selected.releaseYear);
-		if (year) return Number(year);
-		return undefined;
 	}
 
 	async function findOrCreateArtist(credit: SpotifyArtistCredit) {
@@ -128,25 +122,22 @@
 		error = '';
 
 		try {
-			if (tab === 'spotify') {
+			if (linked) {
 				albums = (await getDatabaseData())?.albums ?? [];
-				if (albums.some((album) => album.spotify_id === selected!.id)) {
+				if (albums.some((album) => album.spotify_id === linked?.id)) {
 					throw new Error('Album has already been added');
 				}
 			}
 
-			const selectedCredit = selected?.artists?.find((artist) => artist.id === selectedSpotifyArtistId);
-			if (tab === 'spotify' && !selectedCredit) throw new Error('Select an artist for this album');
-
-			const chosenArtist = selectedCredit ? await findOrCreateArtist(selectedCredit) : undefined;
+			const chosenArtist = linkedCredit ? await findOrCreateArtist(linkedCredit) : undefined;
 			const id = chosenArtist?.id ?? parseEntityId(artistId);
 			if (id === null) throw new Error('Select an artist');
 			const album = await albumsLibrary.create({
 				artist_id: id,
-				title: tab === 'spotify' ? selected!.name : name.trim(),
-				spotify_id: tab === 'spotify' ? selected!.id : undefined,
-				cover_url: tab === 'spotify' ? selected!.imageUrl : undefined,
-				year: getAlbumYear(),
+				title: name.trim(),
+				spotify_id: linked?.id,
+				cover_url: linked?.imageUrl,
+				year: year ? Number(year) : undefined,
 				listened,
 				rating: listened ? rating : undefined,
 				comment: comment.trim() || undefined,
@@ -155,7 +146,6 @@
 			markAlbumAsNew(album.id);
 
 			dialog?.close();
-			reset();
 		} catch (e) {
 			console.error('Failed to save album', e);
 			error = formatError(e, 'Failed to save album');
@@ -165,34 +155,60 @@
 	}
 </script>
 
-<FormModalShell bind:dialog title="Album" {error} {saving} {canSave} onsave={save} {onclose}>
-	<div role="tablist" class="tabs tabs-border">
-		<input
-			type="radio"
-			name="album_modal_tabs"
-			role="tab"
-			class="tab hover-lift flex-1"
-			aria-label="Manual"
-			value="manual"
-			bind:group={tab}
-		/>
-		<div role="tabpanel" class="tab-content px-2 pt-4">
-			<ManualAlbumForm {artists} bind:artistId bind:name bind:year bind:yearValid bind:comment />
+<FormModalShell
+	bind:dialog
+	title={searching ? 'Search Spotify' : 'Add album'}
+	saveLabel={searching ? 'Use this album' : 'Add album'}
+	layout="workflow"
+	error={searching ? '' : error}
+	{saving}
+	canSave={searching ? Boolean(selected && selectedSpotifyArtistId) : canSave}
+	onback={searching ? () => (searching = false) : undefined}
+	onsave={searching ?
+		() => {
+			const credit = selected?.artists?.find((artist) => artist.id === selectedSpotifyArtistId);
+			if (!selected || !credit) return;
+			linked = selected;
+			linkedCredit = credit;
+			name = selected.name;
+			year = selected.releaseYear ?? '';
+			searching = false;
+		}
+	:	save}
+	onclose={() => {
+		reset();
+		onclose?.();
+	}}
+>
+	{#if searching}
+		<SpotifySearch type="album" bind:selected bind:selectedArtistId={selectedSpotifyArtistId} />
+	{:else}
+		<div class="grid gap-3.5">
+			{#if linked}
+				<FormRecordPreview title={linked.name} artist={linkedCredit?.name} coverUrl={linked.imageUrl} />
+			{/if}
+			<SpotifyFormActions
+				linked={Boolean(linked)}
+				onclear={() => {
+					linked = undefined;
+					linkedCredit = undefined;
+				}}
+				onsearch={() => {
+					selected = linked;
+					selectedSpotifyArtistId = linkedCredit?.id ?? '';
+					searching = true;
+				}}
+			/>
+			<ManualAlbumForm
+				{artists}
+				bind:artistId
+				bind:name
+				bind:year
+				bind:yearValid
+				lockedArtist={linkedCredit?.name}
+			/>
+			<ListeningNotesField bind:value={comment} />
+			<ListenedFields bind:listened bind:listenedAt bind:rating />
 		</div>
-
-		<input
-			type="radio"
-			name="album_modal_tabs"
-			role="tab"
-			class="tab hover-lift flex-1"
-			aria-label="Spotify"
-			disabled={online.current === false}
-			value="spotify"
-			bind:group={tab}
-		/>
-
-		<SpotifySearch bind:this={spotify} type="album" bind:selected bind:selectedArtistId={selectedSpotifyArtistId} />
-	</div>
-
-	<ListenedFields bind:listened bind:listenedAt bind:rating />
+	{/if}
 </FormModalShell>

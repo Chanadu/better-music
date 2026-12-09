@@ -18,7 +18,8 @@ import (
 
 const (
 	defaultSpotifySearchLimit = 6
-	maxSpotifySearchLimit     = 10
+	maxSpotifySearchLimit     = 15
+	spotifySearchPageSize     = 10
 	spotifyTokenBuffer        = 30 * time.Second
 	spotifyAuthURL            = "https://accounts.spotify.com/api/token"
 )
@@ -165,15 +166,12 @@ func parseSpotifySearchLimit(raw string) (int, error) {
 }
 
 func (h *Handler) searchSpotifyArtists(ctx context.Context, query string, limit int) ([]SpotifyArtistSearchResult, error) {
-	results, err := h.spotifyClient.Search(ctx, query, spotify.SearchTypeArtist, spotify.Limit(limit))
-	if err != nil {
-		return nil, err
-	}
-	if results.Artists == nil {
-		return []SpotifyArtistSearchResult{}, nil
-	}
-
-	return mapSpotifyResults(results.Artists.Artists, spotifyArtistResult), nil
+	return collectSpotifySearch(ctx, h.spotifyClient, query, spotify.SearchTypeArtist, limit, func(results *spotify.SearchResult) ([]spotify.FullArtist, bool) {
+		if results.Artists == nil {
+			return nil, false
+		}
+		return results.Artists.Artists, results.Artists.Next != ""
+	}, spotifyArtistResult)
 }
 
 func (h *Handler) getSpotifyArtist(ctx context.Context, spotifyID string) (*SpotifyArtistSearchResult, error) {
@@ -187,15 +185,12 @@ func (h *Handler) getSpotifyArtist(ctx context.Context, spotifyID string) (*Spot
 }
 
 func (h *Handler) searchSpotifyAlbums(ctx context.Context, query string, limit int) ([]SpotifyAlbumSearchResult, error) {
-	results, err := h.spotifyClient.Search(ctx, query, spotify.SearchTypeAlbum, spotify.Limit(limit))
-	if err != nil {
-		return nil, err
-	}
-	if results.Albums == nil {
-		return []SpotifyAlbumSearchResult{}, nil
-	}
-
-	return mapSpotifyResults(results.Albums.Albums, spotifyAlbumResult), nil
+	return collectSpotifySearch(ctx, h.spotifyClient, query, spotify.SearchTypeAlbum, limit, func(results *spotify.SearchResult) ([]spotify.SimpleAlbum, bool) {
+		if results.Albums == nil {
+			return nil, false
+		}
+		return results.Albums.Albums, results.Albums.Next != ""
+	}, spotifyAlbumResult)
 }
 
 func (h *Handler) getSpotifyAlbum(ctx context.Context, spotifyID string) (*SpotifyAlbumSearchResult, error) {
@@ -206,6 +201,30 @@ func (h *Handler) getSpotifyAlbum(ctx context.Context, spotifyID string) (*Spoti
 
 	result := spotifyAlbumResult(album.SimpleAlbum)
 	return &result, nil
+}
+
+// Spotify caps each upstream search page at ten items in Development Mode.
+func collectSpotifySearch[In, Out any](ctx context.Context, client *spotify.Client, query string, kind spotify.SearchType, limit int, page func(*spotify.SearchResult) ([]In, bool), convert func(In) Out) ([]Out, error) {
+	rows := make([]Out, 0, limit)
+	for offset := 0; offset < limit; {
+		size := min(spotifySearchPageSize, limit-offset)
+		options := []spotify.RequestOption{spotify.Limit(size)}
+		if offset > 0 {
+			options = append(options, spotify.Offset(offset))
+		}
+		results, err := client.Search(ctx, query, kind, options...)
+		if err != nil {
+			return nil, err
+		}
+
+		items, more := page(results)
+		rows = append(rows, mapSpotifyResults(items[:min(len(items), size)], convert)...)
+		if !more || len(items) == 0 {
+			break
+		}
+		offset += size
+	}
+	return rows, nil
 }
 
 func spotifyArtistResult(artist spotify.FullArtist) SpotifyArtistSearchResult {

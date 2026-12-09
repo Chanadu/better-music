@@ -21,9 +21,11 @@
 	let query = $state('');
 	let rows = $state<Row[]>([]);
 	let loading = $state(false);
-	let message = $state('Start searching...');
+	let message = $state('Enter a name to search Spotify.');
 	let timer: ReturnType<typeof setTimeout>;
-	let count = $derived(type === 'artist' ? 5 : 3);
+	let request = 0;
+	const radioName = $props.id();
+	const resultLimit = 15;
 
 	$effect(() => {
 		const credits = selected?.artists ?? [];
@@ -32,97 +34,82 @@
 		}
 	});
 
-	onDestroy(() => clearTimeout(timer));
-
-	async function search() {
+	onDestroy(() => {
 		clearTimeout(timer);
+		request++;
+	});
 
-		const current = query.trim();
-		if (!current) {
-			rows = [];
-			message = 'Start searching...';
-			return;
-		}
-
-		loading = true;
-		message = '';
-
+	async function search(current: string, pending: number) {
 		try {
-			if (type === 'artist')
-				rows = ((await spotifyApi.searchArtists(current, count)) ?? []).map((a) => ({
-					id: a.id,
-					name: a.name,
-					imageUrl: a.images?.[0]?.url,
-				}));
-			else
-				rows = ((await spotifyApi.searchAlbums(current, count)) ?? []).map((a) => ({
-					id: a.id,
-					name: a.name,
-					imageUrl: a.images?.[0]?.url,
-					artists: a.artists ?? [],
-					releaseYear: a.release_date.split('-')[0],
-					meta: [(a.artists ?? []).map((artist) => artist.name).join(', '), a.release_date.split('-')[0]]
-						.filter(Boolean)
-						.join(' • '),
-				}));
-
+			const results =
+				type === 'artist' ?
+					((await spotifyApi.searchArtists(current, resultLimit)) ?? []).map((artist) => ({
+						id: artist.id,
+						name: artist.name,
+						imageUrl: artist.images?.[0]?.url,
+					}))
+				:	((await spotifyApi.searchAlbums(current, resultLimit)) ?? []).map((album) => {
+						const releaseYear = album.release_date.split('-')[0];
+						const artists = album.artists ?? [];
+						return {
+							id: album.id,
+							name: album.name,
+							imageUrl: album.images?.[0]?.url,
+							artists,
+							releaseYear,
+							meta: [artists.map((artist) => artist.name).join(', '), releaseYear]
+								.filter(Boolean)
+								.join(' · '),
+						};
+					});
+			if (pending !== request) return;
+			rows = [...new Map(results.map((row) => [row.id, row])).values()];
 			message = rows.length ? '' : `No ${type}s found.`;
 		} catch {
-			rows = [];
-			message = 'Spotify search failed.';
+			if (pending === request) message = 'Spotify search failed. Change your search to try again.';
 		} finally {
-			loading = false;
+			if (pending === request) loading = false;
 		}
 	}
 
-	function changed() {
+	function changed(event: Event) {
 		clearTimeout(timer);
-		timer = setTimeout(search, 250);
-	}
-
-	export function reset() {
-		clearTimeout(timer);
-		query = '';
+		const pending = ++request;
+		const current = (event.target as HTMLInputElement).value.trim();
 		rows = [];
-		selected = undefined;
-		selectedArtistId = '';
-		message = 'Start searching...';
+		loading = Boolean(current);
+		message = current ? '' : 'Enter a name to search Spotify.';
+		if (current) timer = setTimeout(() => void search(current, pending), 250);
 	}
 
-	let displayRows = $derived.by(() => {
-		let visible = rows;
-		const selection = selected;
-
-		if (selection && !rows.some((row) => row.id === selection.id)) {
-			visible = [...rows.slice(0, count - 1), selection];
-		}
-
-		return Array.from({ length: count }, (_, i) => visible[i]);
-	});
+	const displayRows = $derived(selected && !rows.some((row) => row.id === selected?.id) ? [...rows, selected] : rows);
 </script>
 
-<div role="tabpanel" class="tab-content px-2 pt-4">
-	<div oninput={changed}>
-		<SearchBar placeholder={`${type} name...`} bind:value={query} />
+<div class="grid gap-3">
+	<div oninput={changed} class="[&_input::-webkit-search-cancel-button]:appearance-auto">
+		<SearchBar placeholder={`Search Spotify for ${type}s`} bind:value={query} slate />
 	</div>
 
-	<ul class="list bg-base-200 rounded-box mt-4 shadow-md" aria-busy={loading}>
-		{#each displayRows as row}
-			<SpotifySearchResult {row} {type} {loading} {message} bind:selected />
-		{/each}
-	</ul>
+	<div aria-busy={loading}>
+		{#if loading || message}
+			<p class="py-2 text-sm text-(--bm-text-muted)" role="status">{loading ? 'Searching Spotify…' : message}</p>
+		{/if}
+		{#if displayRows.length}
+			<ul class="divide-y divide-(--bm-border)">
+				{#each displayRows as row (row.id)}
+					<SpotifySearchResult {row} name={radioName} bind:selected />
+				{/each}
+			</ul>
+		{/if}
+	</div>
 
 	{#if type === 'album' && showArtistPicker && selected?.artists && selected.artists.length > 1}
-		<div class="mt-3">
-			<FloatingField label="Attribute album to">
-				<select name="selectedArtistId" class="select w-full" bind:value={selectedArtistId}>
-					{#each selected.artists as artist}
-						<option value={artist.id}>
-							{artist.name}
-						</option>
-					{/each}
-				</select>
-			</FloatingField>
-		</div>
+		<FloatingField label="Artist credit">
+			<select name="selectedArtistId" class="library-field" bind:value={selectedArtistId}>
+				{#each selected.artists as artist (artist.id)}
+					<option value={artist.id}>{artist.name}</option>
+				{/each}
+			</select>
+		</FloatingField>
 	{/if}
 </div>

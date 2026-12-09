@@ -50,7 +50,7 @@ func main() {
 	}
 	if runtime.GOOS == "ios" {
 		// UIKit paints outside the webview's safe-area bounds.
-		background := application.RGBA{Red: 0x28, Green: 0x31, Blue: 0x42, Alpha: 0xff}
+		background := application.RGBA{Red: 0x20, Green: 0x27, Blue: 0x2e, Alpha: 0xff}
 		appOptions.IOS.BackgroundColour = background
 		options.BackgroundColour = background
 	}

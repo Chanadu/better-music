@@ -1,54 +1,158 @@
 <script lang="ts">
+	import { Check, ChevronLeft, X } from '@lucide/svelte';
 	import ModalShell from '$lib/components/common/ModalShell.svelte';
-	import type { Snippet } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
 
 	let {
 		dialog = $bindable(),
 		title,
-		headingPrefix = 'Create',
 		saveLabel,
 		error = '',
 		saving = false,
+		busy = false,
 		canSave,
+		layout = 'sheet',
+		warm = false,
+		onback,
 		onsave,
 		onclose,
 		children,
 	}: {
 		dialog?: HTMLDialogElement;
 		title: string;
-		headingPrefix?: string;
-		saveLabel?: string;
+		saveLabel: string;
 		error?: string;
 		saving?: boolean;
+		busy?: boolean;
 		canSave: boolean;
+		layout?: 'sheet' | 'workflow';
+		warm?: boolean;
+		onback?: () => void;
 		onsave: () => void;
 		onclose?: () => void;
 		children: Snippet;
 	} = $props();
+	const titleId = $props.id();
+	const splitMobileWorkflow = $derived(layout === 'workflow' && Boolean(onback));
+	let formContent: HTMLDivElement;
+	let heading: HTMLHeadingElement;
+
+	let previousTitle = '';
+	$effect(() => {
+		const nextTitle = title;
+		if (previousTitle && previousTitle !== nextTitle && dialog?.open) {
+			void tick().then(() => {
+				if (formContent) formContent.scrollTop = 0;
+				heading?.scrollIntoView({ block: 'start' });
+				heading?.focus({ preventScroll: true });
+			});
+		}
+		previousTitle = nextTitle;
+	});
 </script>
 
-<ModalShell bind:dialog {onclose}>
-	<form method="dialog">
-		<button class="btn hover-lift btn-sm btn-circle btn-ghost absolute top-2 right-2">✕</button>
-	</form>
-
-	<h2 class="mb-2 text-center text-xl font-semibold">{headingPrefix} {title}</h2>
-
-	{@render children()}
-
-	{#if error}
-		<div class="alert alert-error alert-soft mt-4 justify-center text-center" role="alert">
-			<span>{error}</span>
-		</div>
+<ModalShell
+	bind:dialog
+	labelledBy={titleId}
+	{layout}
+	class={splitMobileWorkflow ? 'max-sm:flex max-sm:flex-col max-sm:overflow-hidden!' : undefined}
+	backdropDisabled={saving || busy}
+	{onclose}
+	oncancel={(event) => {
+		if (onback && !saving && !busy) {
+			event.preventDefault();
+			onback();
+		}
+	}}
+>
+	{#if layout === 'sheet'}
+		<div aria-hidden="true" class="mx-auto -mt-2 mb-3 h-1 w-9 rounded-full bg-(--bm-accent) sm:hidden"></div>
 	{/if}
 
-	<div class="modal-action gap-4 px-2">
-		<form method="dialog" class="flex-1">
-			<button class="btn hover-lift btn-error w-full">Cancel</button>
-		</form>
-
-		<button type="button" class="btn hover-lift btn-primary flex-1" disabled={!canSave} onclick={onsave}>
-			{saving ? 'Saving...' : (saveLabel ?? `Save ${title}`)}
+	<div class="mb-4 flex shrink-0 items-center gap-2">
+		{#if onback}
+			<button
+				type="button"
+				class="library-menu-trigger -ms-2 shrink-0"
+				aria-label="Back"
+				disabled={saving || busy}
+				onclick={onback}
+			>
+				<ChevronLeft size={21} aria-hidden="true" />
+			</button>
+		{/if}
+		<h2
+			id={titleId}
+			bind:this={heading}
+			tabindex="-1"
+			class="min-w-0 flex-1 text-xl font-semibold tracking-tight focus:outline-none sm:text-2xl"
+		>
+			{title}
+		</h2>
+		<button
+			type="button"
+			class="library-menu-trigger -me-2 shrink-0"
+			aria-label="Close"
+			disabled={saving || busy}
+			onclick={() => dialog?.close()}
+		>
+			<X size={20} aria-hidden="true" />
 		</button>
 	</div>
+
+	<form
+		aria-busy={saving}
+		class={[
+			'flex flex-col',
+			splitMobileWorkflow ? 'max-sm:min-h-0 max-sm:flex-1' : (
+				layout === 'workflow' && 'max-sm:min-h-[calc(100%-3.75rem)]'
+			),
+		]}
+		onsubmit={(event) => {
+			event.preventDefault();
+			if (canSave && !saving && !busy) onsave();
+		}}
+	>
+		<div
+			bind:this={formContent}
+			class={['grow', splitMobileWorkflow && 'max-sm:min-h-0 max-sm:overflow-y-auto max-sm:overscroll-contain']}
+		>
+			{@render children()}
+			{#if error}
+				<p
+					class="mt-4 rounded-lg bg-(--bm-danger)/10 p-3 text-sm wrap-anywhere text-(--bm-danger)"
+					role="alert"
+				>
+					{error}
+				</p>
+			{/if}
+		</div>
+
+		<div
+			class={[
+				'mt-5 flex shrink-0 flex-wrap gap-2.5 border-t border-(--bm-border) pt-4 sm:justify-end',
+				splitMobileWorkflow && 'max-sm:mt-0',
+			]}
+		>
+			{#if !onback && layout === 'workflow'}
+				<button
+					type="button"
+					class="library-dialog-button hidden bg-(--bm-secondary) hover:brightness-110 sm:inline-flex"
+					disabled={saving || busy}
+					onclick={() => dialog?.close()}>Cancel</button
+				>
+			{/if}
+			<button
+				type="submit"
+				class={[
+					'library-dialog-button grow text-(--bm-primary-text) hover:brightness-95 sm:min-w-36 sm:grow-0',
+					warm ? 'bg-(--bm-warm-accent)' : 'bg-(--bm-primary)',
+				]}
+				disabled={!canSave || saving || busy}
+			>
+				{#if warm && !saving}<Check size={17} aria-hidden="true" />{/if}
+				{saving ? 'Saving…' : saveLabel}
+			</button>
+		</div>
+	</form>
 </ModalShell>

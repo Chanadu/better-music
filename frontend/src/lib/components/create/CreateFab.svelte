@@ -10,12 +10,10 @@
 		slate = false,
 	}: { type: 'artist' | 'album'; inline?: boolean; slate?: boolean } = $props();
 	let dialog = $state<HTMLDialogElement>();
-	let modalOpen = $state(false);
 	let mounted = $state(false);
 
 	async function openModal() {
 		mounted = true;
-		modalOpen = true;
 		await tick();
 		dialog?.showModal();
 	}
@@ -34,7 +32,6 @@
 	<div
 		data-create-fab
 		class="pointer-events-none fixed inset-x-0 bottom-[calc(1rem+var(--library-bottom-spacing))] z-999 flex justify-end px-4"
-		class:hidden={modalOpen}
 	>
 		<button
 			type="button"
@@ -54,8 +51,8 @@
 
 {#if mounted}
 	{#if type === 'artist'}
-		<CreateArtistModal bind:dialog onclose={() => (modalOpen = false)} />
+		<CreateArtistModal bind:dialog />
 	{:else}
-		<CreateAlbumModal bind:dialog onclose={() => (modalOpen = false)} />
+		<CreateAlbumModal bind:dialog />
 	{/if}
 {/if}

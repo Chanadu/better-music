@@ -52,11 +52,15 @@ test.describe('on a touchscreen', () => {
 		await year.tap();
 		await expect(year).toHaveAttribute('aria-pressed', 'true');
 		const closePeriod = library.getByRole('button', { name: 'Close listening period' });
-		const month = library.getByRole('button', { name: 'This month', exact: true });
-		await expect.poll(async () => (await bounds(closePeriod)).x - (await bounds(month)).x).toBeGreaterThan(0);
+		await expect(closePeriod.locator('..')).toHaveCSS('transition-property', 'width');
 		await closePeriod.tap();
 
 		const sync = support.getByRole('region', { name: 'Library sync' });
+		const status = sync.getByRole('status');
+		await expect(status).toHaveText('Library is up to date');
+		await status.tap();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(sync.getByRole('button')).toHaveCount(1);
 		await expect(sync.getByRole('button', { name: 'Sync now' })).toBeVisible();
 		const account = support.getByRole('region', { name: 'Personal details' });
 		await expect(account.getByRole('button', { name: 'Change email address' })).toBeVisible();
@@ -109,26 +113,20 @@ test('closing the mobile export sheet keeps More open and allows another export'
 	page.on('framenavigated', (frame) => {
 		if (frame === page.mainFrame()) navigations.push(frame.url());
 	});
-	const exportButton = page.getByRole('button', { name: 'Export library' });
+	await page.getByRole('button', { name: 'Export library' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Export library' });
+	const exportButton = dialog.getByRole('button', { name: 'Export library' });
 	await exportButton.click();
 	await expect(exportButton).toBeEnabled();
-	await expect(page.getByText('Share cancelled')).toHaveCount(0);
-	await expect(page.getByText('Library exported')).toHaveCount(0);
+	await expect(dialog.getByText('Share cancelled')).toHaveCount(0);
+	await expect(dialog.getByText('Library exported')).toHaveCount(0);
 	await exportButton.click();
-	const errorToast = page.locator(':popover-open').getByRole('alert');
-	await expect(errorToast).toContainText('Export unavailable');
-	await expect(errorToast).toContainText('Could not share the export');
-	const timer = errorToast.locator('[data-toast-countdown]');
-	const dismiss = errorToast.getByRole('button', { name: 'Dismiss notification' });
-	await expect(timer).toHaveCSS('animation-duration', '8s');
-	await dismiss.focus();
-	await expect(timer).toHaveCSS('animation-play-state', 'paused');
-	await dismiss.click();
-	await expect(errorToast).toHaveCount(0);
-	await exportButton.click();
-	await expect(page.getByRole('status').filter({ hasText: 'Library exported' })).toContainText(
-		'better-music-library',
-	);
+	await expect(dialog.getByRole('alert')).toHaveText('Could not share the export');
+	await dialog.getByRole('button', { name: 'Retry export' }).click();
+	await expect(dialog.getByRole('status')).toContainText('Library exported');
+	await expect(dialog.getByRole('status')).toContainText('better-music-library');
+	await dialog.getByRole('button', { name: 'Done' }).click();
+	await expect(dialog).toBeHidden();
 	expect(navigations).toEqual([]);
 });
 
@@ -151,8 +149,11 @@ test('keeps import validation and JSON export available from the settings rows',
 	await expect(page.getByRole('alert').filter({ hasText: /JSON/i })).toBeVisible();
 	await expect(page.getByText('Library imported', { exact: true })).toHaveCount(0);
 
-	const downloadPromise = page.waitForEvent('download');
 	await page.getByRole('button', { name: 'Export library' }).click();
+	const exportDialog = page.getByRole('dialog', { name: 'Export library' });
+	await expect(exportDialog.getByText('Included in your export')).toBeVisible();
+	const downloadPromise = page.waitForEvent('download');
+	await exportDialog.getByRole('button', { name: 'Export library' }).click();
 	const download = await downloadPromise;
 	expect(download.suggestedFilename()).toMatch(/^better-music-library-\d{4}-\d{2}-\d{2}\.json$/);
 	await expect(page.getByRole('status').filter({ hasText: 'Library downloaded' })).toContainText(
@@ -178,6 +179,7 @@ for (const mobile of [false, true]) {
 
 		if (mobile) await page.getByRole('button', { name: 'Choose listening period, All time' }).click();
 		await page.getByRole('button', { name: 'This month', exact: true }).click();
+		if (mobile) await page.getByRole('button', { name: 'Close listening period' }).click();
 		const bar = page.getByRole('link', { name: '5 stars, 1 album', exact: true });
 		await bar.focus();
 		await bar.press('Enter');
@@ -206,6 +208,7 @@ for (const mobile of [false, true]) {
 
 test('import overwrites matching records and keeps other albums', async ({ page }) => {
 	await mockLibrary(page, albums);
+	await page.route('**/api/sync/*/push', (route) => route.fulfill({ json: [] }));
 	await page.goto('/more');
 	const chart = page.getByRole('figure');
 	await expect(chart.getByTitle('5 stars, 1 album')).toBeVisible();
@@ -265,6 +268,7 @@ test('import overwrites matching records and keeps other albums', async ({ page 
 for (const version of [1, 2] as const) {
 	test(`reviews legacy ratings from export format ${version} before applying changes`, async ({ page }) => {
 		await mockLibrary(page, albums);
+		await page.route('**/api/sync/*/push', (route) => route.fulfill({ json: [] }));
 		await page.goto('/more');
 		const chart = page.getByRole('figure');
 		const review = page.getByRole('dialog', { name: 'Review import' });
@@ -311,3 +315,29 @@ for (const version of [1, 2] as const) {
 		await expect(chart.getByTitle(version === 1 ? '2 stars, 1 album' : '2 stars, 2 albums')).toBeVisible();
 	});
 }
+
+test('change email and password use borderless panels and fields', async ({ page }) => {
+	await mockLibrary(page, albums);
+	await page.route('**/api/account', (route) => route.fulfill({ json: { email: 'listener@example.com' } }));
+	await page.goto('/more');
+
+	for (const [trigger, title] of [
+		['Change email address', 'Change email'],
+		['Change password', 'Change password'],
+	]) {
+		await page.getByRole('button', { name: trigger, exact: true }).click();
+		const dialog = page.getByRole('dialog', { name: title });
+		await expect(dialog.getByRole('heading', { name: title }).locator('..')).toHaveCSS('border-top-width', '0px');
+		const password = dialog.getByLabel('Current password', { exact: true });
+		await password.focus();
+		await expect(password.locator('..')).toHaveCSS('border-top-width', '0px');
+		if (title === 'Change email') {
+			const email = dialog.getByRole('textbox', { name: 'New email' });
+			await expect(email).toHaveValue('listener@example.com');
+			await email.focus();
+			await expect(email).toHaveCSS('border-top-width', '0px');
+		}
+		await dialog.getByRole('button', { name: 'Cancel' }).click();
+		await expect(dialog).toBeHidden();
+	}
+});

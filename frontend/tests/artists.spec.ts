@@ -2,21 +2,111 @@ import { expect, test } from '@playwright/test';
 import type { Artist } from '../src/lib/scripts/generated/api';
 import { albums, artist, bounds, mockLibrary } from './support/library';
 
-test('discography sorting stays native with a saved custom dropdown preference', async ({ page }) => {
-	await page.addInitScript(() => {
-		localStorage.setItem('bettermusic:settings', JSON.stringify({ useNativeDropdowns: false }));
-	});
-	await mockLibrary(page, albums);
+test('artist detail shows desktop actions and a sliding mobile tray', async ({ page }) => {
+	const queued = { ...albums[1], year: 2020, listened: false, rating: null, listened_at: null };
+	await mockLibrary(page, [{ ...albums[0], year: 2024 }, { ...albums[2], rating: 4 }, queued]);
 	await page.goto(`/artist?id=${artist.id}`);
 
-	const sort = page.getByRole('combobox', { name: 'discography-sort' });
-	await expect(sort).toHaveValue('year');
-	await sort.selectOption('rating');
-	await page.reload();
-	await expect(sort).toHaveValue('rating');
+	const edit = page.getByRole('button', { name: 'Edit artist' });
+	const remove = page.getByRole('button', { name: 'Delete artist' });
+	const toggle = page.getByRole('button', { name: 'Artist actions', exact: true });
+	await expect(edit).toBeVisible();
+	await expect(remove).toBeVisible();
+	await expect(toggle).toHaveCount(0);
+	await edit.click();
+	await expect(page.getByRole('dialog', { name: 'Edit artist' })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(edit).toBeFocused();
+
+	const stats = page.getByLabel('Artist stats');
+	const rating = page.getByRole('group', { name: 'Average rating' });
+	await expect(rating.getByText('4.5 out of 5 stars')).toBeAttached();
+	await expect(rating.locator('span[style*="width: 50%"]')).toBeVisible();
+	await expect(stats.locator('dt')).toHaveText(['Albums', 'Listened', 'In queue', 'Added']);
+	await expect(stats.locator('dd').nth(0)).toHaveText('3');
+	await expect(stats.locator('dd').nth(1)).toHaveText('2');
+	await expect(stats.locator('dd').nth(2)).toHaveText('1');
+	await page.setViewportSize({ width: 320, height: 844 });
+	await expect(rating.locator('span[style*="width: 50%"]')).toBeVisible();
+	await expect(edit).toHaveCount(0);
+	await toggle.click();
+	await expect(edit).toBeFocused();
+	await expect(remove).toBeVisible();
+	await edit.press('Escape');
+	await expect(toggle).toBeFocused();
+	await expect(remove).toHaveCount(0);
+
+	const discography = page.getByRole('region', { name: 'Discography' });
+	const queuedRow = discography.getByRole('link', { name: 'View Second Album' });
+	await expect(queuedRow).toBeVisible();
+	const addAlbum = page.getByRole('button', { name: 'Add album' });
+	await expect(addAlbum).toBeInViewport();
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+	await page.setViewportSize({ width: 320, height: 620 });
+	await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+	const lastRow = await bounds(discography.getByRole('link').last());
+	const gap = (await bounds(addAlbum)).y - (lastRow.y + lastRow.height);
+	expect(gap).toBeGreaterThanOrEqual(0);
+	expect(gap).toBeLessThanOrEqual(12);
+
+	await queuedRow.click();
+	await expect(page.getByRole('heading', { name: queued.title })).toBeVisible();
+	await page.getByRole('link', { name: 'Go back · Artist' }).click();
+	await expect(page.getByRole('heading', { name: artist.name })).toBeVisible();
 });
 
-test('Artists uses the animated mobile controls and sortable desktop columns', async ({ page }) => {
+test('discography shares saved column sorting across desktop and the mobile sort tray', async ({ page }) => {
+	const queued = {
+		...albums[1],
+		year: 2026,
+		listened: false,
+		rating: null,
+		listened_at: null,
+		created_at: '2026-02-01T00:00:00Z',
+	};
+	const rated = { ...albums[0], year: 2024 };
+	const lowerRated = { ...albums[2], year: 2022 };
+	await mockLibrary(page, [rated, queued, lowerRated]);
+	await page.goto(`/artist?id=${artist.id}`);
+
+	const discography = page.getByRole('region', { name: 'Discography' });
+	const sort = discography.getByRole('group', { name: 'Discography sorting' });
+	const byRating = sort.getByRole('button', { name: /^Sort by Rating/ });
+	const rows = discography.getByRole('link', { name: /^View / });
+	await expect(sort.getByRole('button', { name: /^Sort by Release year/ })).toHaveAttribute('aria-pressed', 'true');
+	await expect(rows.first()).toHaveAccessibleName(/Second Album/);
+	await expect(discography.getByRole('radio')).toHaveCount(0);
+	await sort.getByRole('button', { name: /^Sort by Date added/ }).click();
+	await expect(rows.first().locator('time:visible')).toHaveAttribute('datetime', queued.created_at);
+	await byRating.click();
+	await expect(rows.first()).toHaveAccessibleName(/First Album/);
+	await expect(rows.last()).toHaveAccessibleName(/Second Album/);
+	await page.reload();
+	await expect(byRating).toHaveAttribute('aria-pressed', 'true');
+	await expect(rows.first()).toHaveAccessibleName(/First Album/);
+
+	const search = discography.getByRole('searchbox', { name: 'Search discography' });
+	await search.fill('Second');
+	await expect(rows).toHaveCount(1);
+	await expect(rows.first()).toHaveAccessibleName(/Second Album/);
+	await search.clear();
+
+	await page.setViewportSize({ width: 320, height: 844 });
+	const toggle = discography.getByRole('button', { name: 'Sort discography', exact: true });
+	await expect(sort).toBeHidden();
+	await toggle.click();
+	await expect(byRating).toBeVisible();
+	await expect(byRating).toHaveAttribute('aria-pressed', 'true');
+	await byRating.click();
+	await expect(rows.first()).toHaveAccessibleName(/Third Album/);
+	await expect(rows.last()).toHaveAccessibleName(/Second Album/);
+	await page.keyboard.press('Escape');
+	await expect(toggle).toBeFocused();
+	await expect(sort).toBeHidden();
+});
+
+test('Artists uses a mobile sort tray and sortable desktop columns', async ({ page }) => {
 	const otherArtist: Artist = {
 		...artist,
 		id: '00000000-0000-4000-8000-000000000003',
@@ -42,10 +132,9 @@ test('Artists uses the animated mobile controls and sortable desktop columns', a
 	const sortToggle = page.getByRole('button', { name: 'Sort artists', exact: true });
 	const searchToggle = page.getByRole('button', { name: 'Show artist search' });
 	await expect(searchToggle).toBeVisible();
-	const closedSearch = await bounds(searchToggle);
 	await sortToggle.click();
-	await expect(sort.locator('..')).toHaveCSS('transition-duration', '0.2s');
-	await expect.poll(async () => (await bounds(searchToggle)).x).toBeLessThan(closedSearch.x - 100);
+	await expect(sort.locator('../..')).toHaveCSS('transition-property', 'width');
+	await expect(searchToggle).toBeVisible();
 	const ratingSort = sort.getByRole('button', { name: /^Sort by Rating/ });
 	await ratingSort.click();
 	await expect(rows.first()).toContainText(artist.name);
@@ -125,4 +214,49 @@ test('Artists renders a window of rows while searching and sorting the whole lib
 	await expect(rows.first()).toContainText('Artist 217');
 	await search.press('Escape');
 	await expect(last).toBeInViewport();
+});
+
+test('Spotify search applies an artist to the form and preserves the draft when going back', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await mockLibrary(page, albums);
+	await page.route('**/api/spotify/search/artists?*', (route) =>
+		route.fulfill({ json: [{ id: 'spotify-cedar', name: 'Cedar Hollow', images: [] }] }),
+	);
+	await page.route('**/api/sync/artists/push', (route) => route.fulfill({ json: [] }));
+	await page.goto('/artists');
+
+	const trigger = page.getByRole('button', { name: 'Create artist' });
+	await trigger.click();
+	const add = page.getByRole('dialog', { name: 'Add artist' });
+	await add.getByRole('textbox', { name: 'Artist name' }).fill('First draft');
+	await add.getByRole('button', { name: 'Search Spotify' }).click();
+	const spotify = page.getByRole('dialog', { name: 'Search Spotify' });
+	await spotify.getByRole('button', { name: 'Back' }).click();
+	await expect(add.getByRole('textbox', { name: 'Artist name' })).toHaveValue('First draft');
+
+	await add.getByRole('button', { name: 'Search Spotify' }).click();
+	await spotify.getByRole('searchbox').fill('Cedar');
+	const result = spotify.getByRole('radio', { name: 'Cedar Hollow' });
+	await result.press('Space');
+	await expect(result).toBeChecked();
+	await spotify.getByRole('button', { name: 'Use this artist' }).click();
+	await expect(add.getByRole('textbox', { name: 'Artist name' })).toHaveValue('Cedar Hollow');
+	await expect(page.getByRole('link', { name: /Cedar Hollow/ })).toHaveCount(0);
+	await add.getByRole('button', { name: 'Add artist' }).click();
+	await expect(add).toBeHidden();
+	await expect(page.getByRole('link', { name: /Cedar Hollow/ })).toBeVisible();
+	await expect(trigger).toBeFocused();
+});
+
+test('Edit artist shows the linked Spotify photo beside the name', async ({ page }) => {
+	const cover = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+	await mockLibrary(page, albums, [{ ...artist, spotify_id: 'spotify-id', cover_url: cover }]);
+	await page.goto(`/artist?id=${artist.id}`);
+	await page.getByRole('button', { name: 'Edit artist' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Edit artist' });
+	await expect(dialog.getByRole('img', { name: `${artist.name} Spotify artist photo` })).toHaveAttribute(
+		'src',
+		cover,
+	);
+	await expect(dialog.getByRole('textbox', { name: 'Artist name' })).toHaveValue(artist.name);
 });

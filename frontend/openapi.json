@@ -1585,12 +1585,12 @@
             }
           },
           {
-            "description": "Integer between 1 and 10. Defaults to 6.",
+            "description": "Integer between 1 and 15. Defaults to 6.",
             "explode": false,
             "in": "query",
             "name": "limit",
             "schema": {
-              "description": "Integer between 1 and 10. Defaults to 6.",
+              "description": "Integer between 1 and 15. Defaults to 6.",
               "type": "string"
             }
           }
@@ -1711,12 +1711,12 @@
             }
           },
           {
-            "description": "Integer between 1 and 10. Defaults to 6.",
+            "description": "Integer between 1 and 15. Defaults to 6.",
             "explode": false,
             "in": "query",
             "name": "limit",
             "schema": {
-              "description": "Integer between 1 and 10. Defaults to 6.",
+              "description": "Integer between 1 and 15. Defaults to 6.",
               "type": "string"
             }
           }

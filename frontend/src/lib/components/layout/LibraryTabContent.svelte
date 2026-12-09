@@ -50,12 +50,17 @@
 			if (restored) position.top = node.scrollTop;
 		}
 		function reset(event: Event) {
-			if (
-				event.target instanceof Element &&
-				event.target.closest('.navbar, [data-library-controls]') &&
-				(event.type === 'change' || event.target.matches('input[type="search"]'))
-			)
+			if (!(event.target instanceof Element)) return;
+			const controls = event.target.closest('.navbar, [data-library-controls]');
+			if (!controls || (event.type !== 'change' && !event.target.matches('input[type="search"]'))) return;
+
+			if (href === '/listen') {
+				const top = controls.getBoundingClientRect().top - node.getBoundingClientRect().top;
+				const padding = Number.parseFloat(getComputedStyle(node).paddingTop);
+				if (top < padding) node.scrollTop += top - padding;
+			} else {
 				node.scrollTop = 0;
+			}
 		}
 		node.addEventListener('scroll', save, { passive: true });
 		node.addEventListener('input', reset);
@@ -79,7 +84,7 @@
 	inert={!active}
 	use:rememberScroll
 	class={[
-		'h-full min-w-0 shrink-0 basis-full touch-pan-y touch-pinch-zoom overflow-x-hidden overflow-y-auto overscroll-y-contain pt-[calc(0.5rem+env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))]',
+		'h-full min-w-0 shrink-0 basis-full touch-pan-y touch-pinch-zoom overflow-x-hidden overflow-y-auto overscroll-y-contain pt-[calc(0.5rem+var(--library-safe-top))] pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))]',
 		href !== '/more' && 'pb-20',
 	]}
 >

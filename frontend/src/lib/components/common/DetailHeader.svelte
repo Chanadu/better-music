@@ -1,37 +1,34 @@
 <script lang="ts">
-	import { ChevronLeft, Ellipsis, Pencil, Trash2 } from '@lucide/svelte';
+	import { Ellipsis, Pencil, Trash2 } from '@lucide/svelte';
 	import { Button } from 'flowbite-svelte';
-	import LibraryControlTray from '$lib/components/common/LibraryControlTray.svelte';
+	import LibraryBackLink from './LibraryBackLink.svelte';
+	import LibraryControlTray from './LibraryControlTray.svelte';
 
 	let {
 		backHref,
 		backLabel,
+		entity,
 		onedit,
 		ondelete,
 	}: {
 		backHref: string;
 		backLabel: string;
+		entity: 'album' | 'artist';
 		onedit: () => void;
 		ondelete: () => void;
 	} = $props();
 
 	let open = $state(false);
+	const actionClass = 'library-action-hover h-11 w-11 shrink-0 border-0 bg-transparent! p-0! text-(--bm-primary)!';
 </script>
 
 <header class="absolute inset-x-0 top-0 z-10 flex h-11 items-center justify-between lg:relative lg:mb-6">
-	<a
-		href={backHref}
-		class="inline-flex h-11 items-center gap-1 rounded-lg bg-(--bm-canvas)/80 px-2.5 font-semibold text-(--bm-primary) hover:text-(--bm-text) lg:bg-transparent lg:pl-0"
-		aria-label={`Go back · ${backLabel}`}
-	>
-		<ChevronLeft size={20} aria-hidden="true" />
-		{backLabel}
-	</a>
+	<LibraryBackLink href={backHref} label={backLabel} ariaLabel={`Go back · ${backLabel}`} />
 
 	<LibraryControlTray
 		bind:open
-		openLabel="Album actions"
-		closeLabel="Close album actions"
+		openLabel={`${entity === 'album' ? 'Album' : 'Artist'} actions`}
+		closeLabel={`Close ${entity} actions`}
 		triggerSide="end"
 		class={`rounded-lg bg-(--bm-canvas)/80 lg:hidden ${open ? 'w-33' : 'w-11'}`}
 	>
@@ -54,20 +51,26 @@
 	<Button
 		type="button"
 		color="alternative"
-		class="h-11 w-11 border-0 bg-transparent! p-0! text-(--bm-primary)! hover:bg-(--bm-primary)/10!"
-		aria-label="Edit album"
-		onclick={onedit}
+		class={actionClass}
+		aria-label={`Edit ${entity}`}
 		{onkeydown}
+		onclick={(event: MouseEvent & { currentTarget: HTMLButtonElement }) => {
+			event.currentTarget.focus({ preventScroll: true });
+			onedit();
+		}}
 	>
 		<Pencil size={18} aria-hidden="true" />
 	</Button>
 	<Button
 		type="button"
 		color="alternative"
-		class="h-11 w-11 border-0 bg-transparent! p-0! text-(--bm-primary)! hover:bg-(--bm-primary)/10!"
-		aria-label="Delete album"
-		onclick={ondelete}
+		class={actionClass}
+		aria-label={`Delete ${entity}`}
 		{onkeydown}
+		onclick={(event: MouseEvent & { currentTarget: HTMLButtonElement }) => {
+			event.currentTarget.focus({ preventScroll: true });
+			ondelete();
+		}}
 	>
 		<Trash2 size={18} aria-hidden="true" />
 	</Button>

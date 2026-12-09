@@ -27,22 +27,26 @@
 	}
 </script>
 
-<FloatingField label="Year">
-	<input
-		name="year"
-		type="text"
-		aria-label="Year"
-		inputmode="numeric"
-		maxlength="4"
-		class="input validator w-full"
-		aria-invalid={!yearValid}
-		aria-describedby={!yearValid ? `${fieldId}-error` : undefined}
-		placeholder="2014"
-		{value}
-		oninput={cleanYear}
-	/>
-
-	<div id={`${fieldId}-error`} class="validator-hint hidden">
-		Enter a year between 1000 and {new Date().getFullYear()}
-	</div>
-</FloatingField>
+<div class="grid content-start gap-1.5">
+	<FloatingField label="Release year">
+		<input
+			name="year"
+			type="text"
+			inputmode="numeric"
+			maxlength="4"
+			class="library-field aria-invalid:border-(--bm-danger)"
+			aria-invalid={!yearValid}
+			aria-describedby={!yearValid ? `${fieldId}-error` : undefined}
+			placeholder="YYYY"
+			{value}
+			oninput={cleanYear}
+		/>
+	</FloatingField>
+	<span
+		id={`${fieldId}-error`}
+		class={['min-h-4 text-xs leading-4 text-(--bm-danger)', yearValid && 'invisible']}
+		aria-hidden={yearValid}
+	>
+		Use 1000–{new Date().getFullYear()}.
+	</span>
+</div>

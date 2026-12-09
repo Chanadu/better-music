@@ -99,20 +99,19 @@
 {/snippet}
 
 <div class="@container mx-auto max-w-6xl bg-(--bm-canvas) py-4 text-(--bm-text) lg:py-6">
-	<LibraryPageHeader
-		title={listened ? 'Albums' : 'Listen'}
-		itemName={listened ? 'album' : 'queue'}
-		collectionName={listened ? undefined : 'queue'}
-		{columns}
-		bind:query
-		bind:sort={sorting.sort}
-		bind:reversed={sorting.reversed}
-	>
-		{#snippet actions()}
-			{#if showCreate}<CreateFab type="album" inline />{/if}
-		{/snippet}
-	</LibraryPageHeader>
 	{#if listened}
+		<LibraryPageHeader
+			title="Albums"
+			itemName="album"
+			{columns}
+			bind:query
+			bind:sort={sorting.sort}
+			bind:reversed={sorting.reversed}
+		>
+			{#snippet actions()}
+				{#if showCreate}<CreateFab type="album" inline />{/if}
+			{/snippet}
+		</LibraryPageHeader>
 		{#if rating !== null}
 			<AlbumFilterPills {rating} {periodLabel} onclear={() => (query = '')} />
 		{/if}
@@ -128,6 +127,10 @@
 		{@render collectionStatus()}
 	{:else}
 		{@const showNext = !$database || allItems.length > 0}
+		<header class="mb-5 flex min-h-11 items-center justify-between gap-3 @min-[44rem]:mb-6">
+			<h1 class="text-3xl font-semibold tracking-tight lg:text-4xl">Listen</h1>
+			{#if showCreate}<CreateFab type="album" inline />{/if}
+		</header>
 		<div class={['grid items-start gap-6', showNext && 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-8']}>
 			{#if showNext}
 				<div class="min-w-0 lg:sticky lg:top-6">
@@ -135,7 +138,18 @@
 				</div>
 			{/if}
 			<section aria-labelledby={queueHeading} class="min-w-0">
-				<h2 id={queueHeading} class="mb-3 text-2xl font-semibold">Queue</h2>
+				<div class="[&_[data-library-controls]]:mb-3">
+					<LibraryPageHeader
+						title="Queue"
+						heading="h2"
+						headingId={queueHeading}
+						itemName="queue"
+						{columns}
+						bind:query
+						bind:sort={sorting.sort}
+						bind:reversed={sorting.reversed}
+					/>
+				</div>
 				{#if items.length}
 					<AlbumQueue {items} bind:sort={sorting.sort} bind:reversed={sorting.reversed} />
 				{/if}

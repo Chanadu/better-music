@@ -1,25 +1,26 @@
 <script lang="ts">
-	import RecordSyncBadge from '$lib/components/common/RecordSyncBadge.svelte';
-	import { ratingColor } from '$lib/scripts/rating-colors';
+	import { LoaderCircle, UserRound } from '@lucide/svelte';
+	import ArtistOverview from '$lib/components/artists/ArtistOverview.svelte';
+	import DetailHeader from '$lib/components/common/DetailHeader.svelte';
+	import LibraryBackLink from '$lib/components/common/LibraryBackLink.svelte';
+	import { destinations } from '$lib/scripts/library-navigation';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import DiscographySection from '$lib/components/artists/DiscographySection.svelte';
 	import EditArtistModal from '$lib/components/artists/EditArtistModal.svelte';
-	import MediaHero from '$lib/components/common/MediaHero.svelte';
 	import DeleteConfirmationDialog from '$lib/components/common/DeleteConfirmationDialog.svelte';
-	import StatCard from '$lib/components/common/StatCard.svelte';
 	import CreateAlbumModal from '$lib/components/create/CreateAlbumModal.svelte';
-	import AlbumIcon from '$lib/components/icons/AlbumIcon.svelte';
-	import CalendarIcon from '$lib/components/icons/CalendarIcon.svelte';
-	import StarIcon from '$lib/components/icons/StarIcon.svelte';
-	import SadFaceIcon from '$lib/components/icons/SadFaceIcon.svelte';
 	import { database, artistsLibrary, parseEntityId } from '$lib/scripts/database';
 	import { getReturnHref } from '$lib/scripts/navigation';
 
 	let albumDialog = $state<HTMLDialogElement>();
 	let deleteDialog = $state<HTMLDialogElement>();
-	let editDialog = $state<HTMLDialogElement>();
+	let editModal = $state<EditArtistModal>();
 	let backHref = $derived(getReturnHref(page.url, '/artists'));
+	let backLabel = $derived.by(() => {
+		const path = new URL(backHref, page.url.origin).pathname;
+		return path === '/album' ? 'Album' : (destinations.find(({ href }) => href === path)?.label ?? 'Back');
+	});
 
 	let id = $derived(parseEntityId(page.url.searchParams.get('id')));
 	let validId = $derived(id !== null);
@@ -30,23 +31,11 @@
 		: 'Loading artist...',
 	);
 
-	let albums = $derived(
-		$database?.albums
-			.filter((album) => album.artist_id === artist?.id)
-			.sort((a, b) => (b.year ?? 0) - (a.year ?? 0)) ?? [],
-	);
+	let albums = $derived($database?.albums.filter((album) => album.artist_id === artist?.id) ?? []);
+	let listenedCount = $derived(albums.filter((album) => album.listened).length);
 	let ratedAlbums = $derived(albums.filter((album) => typeof album.rating === 'number'));
 	let averageRating = $derived(
 		ratedAlbums.length ? ratedAlbums.reduce((total, album) => total + album.rating!, 0) / ratedAlbums.length : null,
-	);
-	let addedDate = $derived(
-		artist ?
-			new Intl.DateTimeFormat(undefined, {
-				month: '2-digit',
-				day: '2-digit',
-				year: '2-digit',
-			}).format(new Date(artist.created_at))
-		:	'—',
 	);
 	let deleteBlockedReason = $derived(
 		albums.length > 0 ?
@@ -69,85 +58,46 @@
 </svelte:head>
 
 {#if status}
-	<div class="flex min-h-72 items-center justify-center">
+	<div class="flex min-h-72 items-center justify-center text-center text-(--bm-text-muted)">
 		{#if status === 'Loading artist...'}
-			<span class="loading loading-lg text-base-content" aria-label={status}> </span>
+			<p role="status" class="flex items-center gap-2">
+				<LoaderCircle size={20} class="motion-safe:animate-spin" aria-hidden="true" />
+				{status}
+			</p>
 		{:else}
-			<div class="text-center">
-				<div class="bg-base-200 mx-auto mb-4 flex size-14 items-center justify-center rounded-full">
-					<SadFaceIcon class="text-base-content/50 size-6" />
-				</div>
-
-				<p class="text-base-content/60">
-					{status}
-				</p>
-
-				<a class="btn hover-lift btn-ghost btn-sm mt-3" href="/artists"> Back to artists </a>
+			<div class="grid justify-items-center gap-3">
+				<UserRound size={32} class="text-(--bm-accent)" aria-hidden="true" />
+				<p>{status}</p>
+				<LibraryBackLink href="/artists" label="Back to artists" />
 			</div>
 		{/if}
 	</div>
 {:else if artist}
-	<MediaHero
-		title={artist.name}
-		imageUrl={artist.cover_url}
-		imageAlt={`${artist.name} artist portrait`}
-		editLabel="Edit artist"
-		deleteLabel="Delete artist"
-		spotifyHref={artist.spotify_id ?
-			`https://open.spotify.com/artist/${encodeURIComponent(artist.spotify_id)}`
-		:	undefined}
-		{backHref}
-		ondelete={() => deleteDialog?.showModal()}
-		onedit={() => editDialog?.showModal()}
-	>
-		{#snippet titleSuffix()}
-			<RecordSyncBadge entity="artist" id={artist.id} />
-		{/snippet}
-	</MediaHero>
+	<article class="relative mx-auto max-w-7xl text-(--bm-text)">
+		{#key artist.id}
+			<DetailHeader
+				entity="artist"
+				{backHref}
+				{backLabel}
+				onedit={() => editModal?.open()}
+				ondelete={() => deleteDialog?.showModal()}
+			/>
+		{/key}
 
-	<EditArtistModal
-		bind:dialog={editDialog}
-		{artist}
-		onsave={(payload) => artistsLibrary.update(artist.id, payload)}
-	/>
+		<ArtistOverview {artist} albumCount={albums.length} {listenedCount} {averageRating} />
+		<DiscographySection {albums} onadd={() => albumDialog?.showModal()} />
+	</article>
+
+	<EditArtistModal bind:this={editModal} {artist} onsave={(payload) => artistsLibrary.update(artist.id, payload)} />
 
 	<DeleteConfirmationDialog
 		bind:dialog={deleteDialog}
-		title={`Delete artist (${artist.name})?`}
+		title="Delete artist?"
 		description={`${artist.name} will be permanently removed from your library.`}
 		confirmLabel="Delete artist"
 		disabledReason={deleteBlockedReason}
 		onconfirm={deleteArtist}
 	/>
-
-	<section class="mt-7 grid grid-cols-2 grid-rows-2 gap-3 sm:grid-cols-3 sm:grid-rows-1" aria-label="Artist stats">
-		<StatCard
-			value={albums.length}
-			label="Albums"
-			icon={AlbumIcon}
-			class="col-start-1 row-start-1 h-full sm:col-auto sm:row-auto"
-		/>
-
-		<StatCard
-			value={addedDate}
-			label="Added"
-			icon={CalendarIcon}
-			tone="secondary"
-			valueClass="text-xl"
-			class="col-start-1 row-start-2 h-full sm:col-auto sm:row-auto"
-		/>
-
-		<StatCard
-			value={averageRating === null ? '—' : averageRating.toFixed(1)}
-			label="Avg. rating"
-			color={ratingColor(averageRating)}
-			icon={StarIcon}
-			tone="accent"
-			class="col-start-2 row-span-2 row-start-1 h-full flex-col justify-center text-center sm:col-auto sm:row-span-1 sm:row-start-auto sm:flex-row sm:justify-start sm:text-left"
-		/>
-	</section>
-
-	<DiscographySection {albums} onadd={() => albumDialog?.showModal()} />
 
 	<CreateAlbumModal bind:dialog={albumDialog} initialArtistId={artist.id} />
 {/if}

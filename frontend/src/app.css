@@ -5,6 +5,7 @@
 @source '../node_modules/flowbite-svelte/dist/spinner';
 @source '../node_modules/flowbite-svelte/dist/sidebar';
 
+:root[data-theme='bettermusic'],
 [data-theme='slate-glacier'],
 [data-ui-theme='slate-glacier'] {
 	--bm-canvas: #20272e;
@@ -14,10 +15,20 @@
 	--bm-primary-text: var(--bm-canvas);
 	--bm-secondary: #334553;
 	--bm-secondary-text: var(--bm-text);
+	--bm-surface: #293642;
+	--bm-border: #465866;
+	--bm-danger: #ffaea6;
+	--bm-danger-text: #30191c;
 	--bm-accent: #86c5e3;
 	--bm-warm-accent: #ffb99f;
+	--bm-queue-accent: #90dac6;
 	--bm-nav-active: var(--bm-secondary);
 	--bm-rating-filled: var(--bm-accent);
+}
+
+:root[data-theme='bettermusic'],
+:root[data-theme='bettermusic'] body {
+	background-color: var(--bm-canvas);
 }
 
 @plugin 'daisyui' {
@@ -60,6 +71,10 @@
 }
 
 @layer base {
+	html:has(dialog[open]) {
+		@apply overflow-hidden;
+	}
+
 	html:has([data-library-pager]),
 	body:has([data-library-pager]) {
 		@apply overscroll-x-none;
@@ -101,6 +116,10 @@
 
 @utility library-nav-focus {
 	@apply focus-visible:outline-2 focus-visible:-outline-offset-3 focus-visible:outline-(--bm-accent);
+}
+
+@utility library-action-hover {
+	@apply hover:bg-(--bm-primary)/10!;
 }
 
 @keyframes library-toast-countdown {
@@ -155,8 +174,28 @@
 		--more-muted: var(--bm-text-muted);
 		--more-primary: var(--bm-accent);
 		--more-stat-artists: #c7b6f5;
-		--more-stat-queue: #90dac6;
+		--more-stat-queue: var(--bm-queue-accent);
 		--more-stat-rating: #f3cc83;
 		--more-text: var(--bm-text);
 	}
+}
+
+@utility library-menu-trigger {
+	@apply library-nav-focus grid size-11 place-items-center rounded-lg text-(--bm-primary) hover:bg-(--bm-primary)/10 aria-expanded:bg-(--bm-secondary);
+}
+
+@utility library-menu-item {
+	@apply library-nav-focus flex min-h-10 w-full items-center gap-2.5 rounded-md px-2.5 text-start text-sm font-medium hover:bg-(--bm-primary)/10;
+}
+
+@utility library-dialog-button {
+	@apply library-nav-focus inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 py-2 text-center text-sm font-semibold disabled:opacity-45;
+}
+
+@utility library-field {
+	@apply min-h-11 w-full min-w-0 rounded-lg border border-transparent bg-(--bm-secondary) px-3 py-2 text-base text-(--bm-text) outline-none placeholder:text-(--bm-text-muted) focus:border-(--bm-accent) disabled:opacity-60 sm:text-sm;
+}
+
+@utility account-field {
+	@apply min-h-11 w-full min-w-0 appearance-none rounded-lg border-0 bg-(--bm-secondary) px-3 py-2 text-base text-(--bm-text) shadow-none outline-none placeholder:text-(--bm-text-muted) focus-within:bg-(--bm-secondary)/65;
 }

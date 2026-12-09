@@ -28,16 +28,19 @@
 		open = !open;
 		if (open) {
 			await tick();
-			tray?.querySelector<HTMLButtonElement>('button[aria-pressed="true"], button')?.focus();
+			if (!open) return;
+			const selected = tray?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+			(selected ?? tray?.querySelector<HTMLButtonElement>('button'))?.focus({ preventScroll: true });
 		} else {
-			button?.focus();
+			button?.focus({ preventScroll: true });
 		}
 	}
 
 	function onEscape(event: KeyboardEvent) {
 		if (open && event.key === 'Escape') {
+			event.preventDefault();
 			open = false;
-			button?.focus();
+			button?.focus({ preventScroll: true });
 		}
 	}
 </script>

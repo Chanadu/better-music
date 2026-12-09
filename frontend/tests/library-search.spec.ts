@@ -85,12 +85,20 @@ test('desktop Listen places Next up left of the sortable queue and opens album d
 	await expect(queue.getByRole('button')).toHaveCount(0);
 	await rows.first().getByRole('link', { name: 'View First Album' }).click();
 	await page.getByRole('button', { name: 'Mark as listened' }).click();
-	const dialog = page.getByRole('dialog');
-	await expect(dialog.getByRole('heading', { name: 'Edit Album' })).toBeVisible();
-	await dialog.getByRole('button', { name: 'Save changes' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Mark as listened' });
+	await expect(dialog.getByRole('heading', { name: 'Mark as listened' })).toBeVisible();
+	const fourthStar = dialog.getByRole('radio', { name: '4 stars' });
+	await fourthStar.press('Space');
+	await expect(fourthStar).toBeChecked();
+	await dialog.getByRole('button', { name: 'Add note' }).click();
+	const notes = page.getByRole('dialog', { name: 'Notes' });
+	await notes.getByRole('textbox', { name: 'Listening notes' }).fill('Saved from the listen sheet');
+	await notes.getByRole('button', { name: 'Done' }).click();
+	await dialog.getByRole('button', { name: 'Save listen' }).click();
 	await expect(dialog).not.toBeVisible();
 	const toast = page.getByRole('status').filter({ hasText: 'Album marked as listened' });
 	await expect(toast).toContainText('First Album · Test Artist');
+	await expect(page.getByText('Saved from the listen sheet')).toBeVisible();
 	await expect(toast.locator('[data-toast-countdown]')).toHaveCSS('animation-duration', '4.5s');
 	await page.getByRole('link', { name: 'Go back' }).click();
 	await expect(rows).toHaveCount(1);
@@ -173,23 +181,19 @@ test('mobile Listen stacks the panes, shares the next pick with Home, and reuses
 	expect(title.x + title.width).toBeLessThan(date.x);
 	expect(date.x + date.width).toBeLessThan(320);
 
-	await page.getByRole('button', { name: 'Sort queue' }).click();
-	const sortRow = page.getByRole('group', { name: 'Queue sorting' });
-	const searchToggle = page.getByRole('button', { name: 'Show queue search' });
-	await expect
-		.poll(async () => {
-			const searchBox = await bounds(searchToggle);
-			return (await bounds(sortRow.locator('..'))).x - (searchBox.x + searchBox.width);
-		})
-		.toBeCloseTo(4);
-
-	const activeSort = sortRow.getByRole('button', { pressed: true });
-	const sortLabel = await bounds(activeSort.getByText('Added', { exact: true }));
-	const sortArrow = await bounds(activeSort.locator('svg'));
-	expect(sortArrow.x - (sortLabel.x + sortLabel.width)).toBeGreaterThanOrEqual(3.9);
-	await sortRow.getByRole('button', { name: 'Sort by Album', exact: true }).click();
+	const queueSection = listen.getByRole('region', { name: 'Queue' });
+	const queueHeading = queueSection.getByRole('heading', { name: 'Queue' });
+	const queueSort = queueSection.getByRole('button', { name: 'Sort queue' });
+	const headingBox = await bounds(queueHeading);
+	const sortBox = await bounds(queueSort);
+	expect(Math.abs(sortBox.y + sortBox.height / 2 - headingBox.y - headingBox.height / 2)).toBeLessThan(2);
+	await queueSort.click();
+	const sortRow = queueSection.getByRole('group', { name: 'Queue sorting' });
+	await expect(sortRow.getByRole('button', { pressed: true })).toContainText('Added');
+	await sortRow.getByRole('button', { name: /^Sort by Album/ }).click();
 	await expect(rows.first()).toContainText('First Album');
-	await page.getByRole('button', { name: 'Close queue sorting' }).click();
+	await page.keyboard.press('Escape');
+	await expect(sortRow).toHaveCount(0);
 
 	await page.getByRole('button', { name: 'Show queue search' }).click();
 	const search = page.getByRole('searchbox', { name: 'Search queue' });

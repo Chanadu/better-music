@@ -56,3 +56,31 @@ test.describe('on a touchscreen', () => {
 		}
 	});
 });
+
+test('mobile artwork extends into the top safe area while navigation stays below it', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await mockLibrary(page, albums);
+	for (const [url, artworkName] of [
+		[`/album?id=${albums[0].id}&artist_id=${artist.id}`, 'First Album album cover'],
+		[`/artist?id=${artist.id}`, 'Test Artist artist portrait'],
+	]) {
+		await page.goto(url);
+		await page.addStyleTag({ content: '[data-library-shell] { --library-safe-top: 48px !important; }' });
+		const artwork = page.getByRole('img', { name: artworkName });
+		const back = page.getByRole('link', { name: /Go back/ });
+		await expect(artwork).toBeVisible();
+		expect((await bounds(artwork)).y).toBe(0);
+		expect((await bounds(back)).y).toBeGreaterThanOrEqual(48);
+	}
+});
+
+test('the mobile page canvas and browser chrome use the same Slate Glacier color', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await mockLibrary(page, albums);
+	await page.goto('/albums');
+	const shell = page.locator('[data-library-shell]');
+	const canvas = await shell.evaluate((element) => getComputedStyle(element).backgroundColor);
+	await expect(page.locator('html')).toHaveCSS('background-color', canvas);
+	await expect(page.locator('body')).toHaveCSS('background-color', canvas);
+	await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#20272e');
+});

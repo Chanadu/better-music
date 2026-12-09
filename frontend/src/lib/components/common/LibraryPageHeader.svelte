@@ -10,6 +10,8 @@
 		sort = $bindable(),
 		reversed = $bindable(),
 		title,
+		heading = 'h1',
+		headingId,
 		itemName,
 		collectionName,
 		columns,
@@ -19,6 +21,8 @@
 		sort: T;
 		reversed: boolean;
 		title: string;
+		heading?: 'h1' | 'h2';
+		headingId?: string;
 		itemName: string;
 		collectionName?: string;
 		columns: readonly SortColumn<T>[];
@@ -53,15 +57,18 @@
 </script>
 
 <header data-library-controls class="mb-5 flex items-center gap-2 @min-[44rem]:mb-6 @min-[44rem]:gap-3">
-	<div class="relative flex min-h-11 min-w-0 flex-1 items-center @min-[44rem]:justify-between @min-[44rem]:gap-4">
-		<h1
+	<div class="relative flex min-h-11 min-w-0 flex-1 items-center @min-[44rem]:gap-3">
+		<svelte:element
+			this={heading}
+			id={headingId}
 			class={[
-				'text-3xl font-semibold tracking-tight transition-opacity duration-200 motion-reduce:transition-none lg:text-4xl @min-[44rem]:opacity-100',
+				'font-semibold tracking-tight transition-opacity duration-200 motion-reduce:transition-none @min-[44rem]:me-auto @min-[44rem]:opacity-100',
+				heading === 'h1' ? 'text-3xl lg:text-4xl' : 'text-xl sm:text-2xl',
 				(searchExpanded || sortOpen) && 'opacity-0',
 			]}
 		>
 			{title}
-		</h1>
+		</svelte:element>
 
 		<div
 			class={[
@@ -111,6 +118,10 @@
 			</button>
 		</div>
 
+		<div class="hidden w-64 @min-[44rem]:block">
+			<SearchBar placeholder={searchLabel} bind:value={query} slate onescape={closeSearch} />
+		</div>
+
 		<LibraryControlTray
 			bind:open={sortOpen}
 			openLabel={`Sort ${collection}`}
@@ -124,10 +135,6 @@
 				<LibrarySortRow {columns} label={sortingLabel} bind:sort bind:reversed onkeydown={onEscape} />
 			{/snippet}
 		</LibraryControlTray>
-
-		<div class="hidden w-64 @min-[44rem]:block">
-			<SearchBar placeholder={searchLabel} bind:value={query} slate onescape={closeSearch} />
-		</div>
 	</div>
 
 	{@render actions?.()}

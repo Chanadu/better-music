@@ -81,7 +81,7 @@
 	{@attach suppressNavigationCallouts}
 	class={[
 		'bg-base-300 min-h-dvh [html[data-theme=bettermusic]_&]:bg-(--bm-canvas)',
-		'[--library-bottom-spacing:calc(var(--library-dock-size)+env(safe-area-inset-bottom))] [--library-dock-size:3.75rem]',
+		'[--library-bottom-spacing:calc(var(--library-dock-size)+env(safe-area-inset-bottom))] [--library-dock-size:3.75rem] [--library-safe-top:env(safe-area-inset-top,0px)]',
 		'lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start lg:[--library-dock-size:0rem]',
 	]}
 >
@@ -100,7 +100,7 @@
 			'min-w-0',
 			usePager ?
 				'flex h-[calc(100dvh-var(--library-bottom-spacing))] min-h-0 flex-col overflow-hidden'
-			:	'pt-[calc(0.5rem+env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(1rem+var(--library-bottom-spacing))] pl-[max(1rem,env(safe-area-inset-left))] lg:pr-[max(2rem,env(safe-area-inset-right))] lg:pl-8',
+			:	'pt-[calc(0.5rem+var(--library-safe-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(1rem+var(--library-bottom-spacing))] pl-[max(1rem,env(safe-area-inset-left))] lg:pr-[max(2rem,env(safe-area-inset-right))] lg:pl-8',
 		]}
 	>
 		{#if storageError}

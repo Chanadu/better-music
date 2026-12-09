@@ -3,7 +3,8 @@
 	import MediaThumbnail from '$lib/components/common/MediaThumbnail.svelte';
 	import AlbumDetailActions from '$lib/components/albums/AlbumDetailActions.svelte';
 	import AlbumDetailDates from '$lib/components/albums/AlbumDetailDates.svelte';
-	import AlbumDetailHeader from '$lib/components/albums/AlbumDetailHeader.svelte';
+	import DetailHeader from '$lib/components/common/DetailHeader.svelte';
+	import LibraryBackLink from '$lib/components/common/LibraryBackLink.svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import EditAlbumModal from '$lib/components/albums/EditAlbumModal.svelte';
@@ -15,7 +16,6 @@
 	import { database, albumsLibrary, parseEntityId } from '$lib/scripts/database';
 
 	let deleteDialog = $state<HTMLDialogElement>();
-	let editDialog = $state<HTMLDialogElement>();
 	let editModal = $state<EditAlbumModal>();
 	let backHref = $derived(getReturnHref(page.url, '/albums'));
 	let backLabel = $derived.by(() => {
@@ -64,17 +64,18 @@
 					{status}
 				</p>
 
-				<a class="btn hover-lift btn-ghost btn-sm mt-3" href="/albums"> Back to albums </a>
+				<div class="mt-3"><LibraryBackLink href="/albums" label="Back to albums" /></div>
 			</div>
 		{/if}
 	</div>
 {:else if album && artist}
 	<article class="relative mx-auto max-w-7xl">
 		{#key album.id}
-			<AlbumDetailHeader
+			<DetailHeader
+				entity="album"
 				{backHref}
 				{backLabel}
-				onedit={() => editDialog?.showModal()}
+				onedit={() => editModal?.open()}
 				ondelete={() => deleteDialog?.showModal()}
 			/>
 		{/key}
@@ -82,7 +83,7 @@
 		<div class="grid items-start lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:gap-8 xl:gap-10">
 			<div
 				class={[
-					'relative overflow-hidden max-lg:-mt-[calc(0.5rem+env(safe-area-inset-top))] max-lg:-mr-[max(1rem,env(safe-area-inset-right))] max-lg:-ml-[max(1rem,env(safe-area-inset-left))] max-lg:max-h-128 lg:rounded-xl max-lg:[&>*:first-child]:absolute max-lg:[&>*:first-child]:inset-0 max-lg:[&>*:first-child]:h-full',
+					'relative overflow-hidden max-lg:-mt-[calc(0.5rem+var(--library-safe-top))] max-lg:-mr-[max(1rem,env(safe-area-inset-right))] max-lg:-ml-[max(1rem,env(safe-area-inset-left))] max-lg:max-h-128 lg:rounded-xl max-lg:[&>*:first-child]:absolute max-lg:[&>*:first-child]:inset-0 max-lg:[&>*:first-child]:h-full max-lg:[&>*:first-child>*]:rounded-none',
 					album.listened ? 'max-lg:aspect-[6/7]' : 'max-lg:aspect-[5/4]',
 				]}
 			>
@@ -125,7 +126,6 @@
 
 	<EditAlbumModal
 		bind:this={editModal}
-		bind:dialog={editDialog}
 		{album}
 		{artist}
 		onsave={(payload) => albumsLibrary.update(album.id, payload)}
@@ -133,7 +133,7 @@
 
 	<DeleteConfirmationDialog
 		bind:dialog={deleteDialog}
-		title={`Delete album (${album.title})?`}
+		title="Delete album?"
 		description={`“${album.title}” will be permanently removed from your library.`}
 		confirmLabel="Delete album"
 		onconfirm={deleteAlbum}

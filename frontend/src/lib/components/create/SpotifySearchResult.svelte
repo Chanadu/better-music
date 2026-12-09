@@ -1,62 +1,39 @@
 <script lang="ts">
+	import { Check, Circle } from '@lucide/svelte';
 	import MediaThumbnail from '../common/MediaThumbnail.svelte';
-	import type { SpotifyRow as Row } from '$lib/scripts/types';
+	import type { SpotifyRow } from '$lib/scripts/types';
 
-	interface Props {
-		row?: Row;
-		type: 'artist' | 'album';
-		loading: boolean;
-		message: string;
-		selected?: Row;
-	}
-
-	let { row, type, loading, message, selected = $bindable(undefined) }: Props = $props();
+	let { row, name, selected = $bindable() }: { row: SpotifyRow; name: string; selected?: SpotifyRow } = $props();
+	const active = $derived(selected?.id === row.id);
 </script>
 
 <li>
-	<label class={row ? 'block cursor-pointer' : 'block cursor-default'}>
+	<label class="block cursor-pointer">
 		<input
 			type="radio"
-			name={`spotify_${type}`}
+			{name}
 			class="peer sr-only"
-			value={row?.id ?? ''}
-			checked={!!row && selected?.id === row.id}
-			disabled={!row || loading}
-			onclick={(event) => {
-				if (row && selected?.id === row.id) {
-					event.preventDefault();
-					selected = undefined;
-				}
-			}}
-			onchange={(event) => {
-				if (row && event.currentTarget.checked) selected = row;
-			}}
+			value={row.id}
+			checked={active}
+			onchange={() => (selected = row)}
 		/>
-
-		<div
-			class="list-row hover:bg-primary/10 peer-checked:bg-primary peer-checked:text-primary-content peer-checked:hover:bg-primary peer-checked:hover:text-primary-content hover-lift items-center"
+		<span
+			class="flex min-h-15 items-center gap-3 rounded-md px-1.5 py-2 peer-focus-visible:outline-2 peer-focus-visible:-outline-offset-2 peer-focus-visible:outline-(--bm-accent) hover:bg-(--bm-primary)/8"
 		>
-			<MediaThumbnail
-				variant="result"
-				imageUrl={loading ? '' : (row?.imageUrl ?? '')}
-				label={loading ? '' : (row?.name ?? '')}
-				alt={row ? `${row.name} ${type} image` : ''}
-				fallbackText={loading || !row ? '' : undefined}
-			/>
-
-			<div class="min-w-0">
-				{#if loading}
-					<span class="loading loading-dots"></span>
-				{:else}
-					<div class={`truncate ${!row ? 'text-base-content/35' : ''}`}>
-						{row?.name ?? message}
-					</div>
-
-					<div class={`truncate text-xs ${!row ? 'text-base-content/35' : ''}`}>
-						{row?.meta ?? ''}
-					</div>
-				{/if}
-			</div>
-		</div>
+			<MediaThumbnail variant="result" imageUrl={row.imageUrl} label={row.name} />
+			<span class="min-w-0 grow">
+				<span class="block text-sm font-semibold wrap-anywhere">{row.name}</span>
+				{#if row.meta}<span class="block text-xs wrap-anywhere text-(--bm-text-muted)">{row.meta}</span>{/if}
+			</span>
+			{#if active}
+				<span
+					class="grid size-5 shrink-0 place-items-center rounded-full bg-(--bm-primary) text-(--bm-primary-text)"
+				>
+					<Check size={14} aria-hidden="true" />
+				</span>
+			{:else}
+				<Circle size={19} class="shrink-0 text-(--bm-text-muted)" aria-hidden="true" />
+			{/if}
+		</span>
 	</label>
 </li>

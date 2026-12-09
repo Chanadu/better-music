@@ -147,7 +147,8 @@ class AppSettings {
 		const theme = this.values.theme === 'system' ? this.deviceTheme : this.values.theme;
 
 		document.documentElement.dataset.theme = theme;
-		const background = getComputedStyle(document.documentElement).getPropertyValue('--color-base-100').trim();
+		const backgroundToken = theme === 'bettermusic' ? '--bm-canvas' : '--color-base-100';
+		const background = getComputedStyle(document.documentElement).getPropertyValue(backgroundToken).trim();
 		if (background)
 			document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', background);
 	}
