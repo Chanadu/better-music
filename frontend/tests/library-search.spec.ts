@@ -9,6 +9,48 @@ const queueAlbums = albums.slice(0, 2).map((album, index) => ({
 	created_at: `2026-01-0${index + 1}T12:00:00Z`,
 }));
 
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+	test(`Listen updates the first and last queue row with ${reducedMotion} motion`, async ({ page }) => {
+		await page.emulateMedia({ reducedMotion });
+		await mockLibrary(page, []);
+		await page.route('**/api/sync/albums/push', (route) => route.fulfill({ json: [] }));
+		await page.addInitScript(() => {
+			const animate = Element.prototype.animate;
+			Element.prototype.animate = function (keyframes, options) {
+				const animation = animate.call(this, keyframes, options);
+				if (
+					this.matches('ul[aria-label="Listening queue"] > li') &&
+					Number(animation.effect?.getTiming().duration) > 0
+				) {
+					const count = Number(document.documentElement.dataset.queueAnimations ?? 0);
+					document.documentElement.dataset.queueAnimations = String(count + 1);
+				}
+				return animation;
+			};
+		});
+		await page.goto('/listen');
+		await expect(page.getByRole('heading', { name: 'Nothing in your queue' })).toBeVisible();
+
+		await page.getByRole('button', { name: 'Add album' }).click();
+		const add = page.getByRole('dialog', { name: 'Add album' });
+		await add.getByRole('combobox', { name: 'Artist' }).selectOption({ label: 'Test Artist' });
+		await add.getByRole('textbox', { name: 'Album title' }).fill('New Queue Album');
+		await add.getByRole('button', { name: 'Add album' }).click();
+		const queue = page.getByRole('list', { name: 'Listening queue' });
+		await expect(queue.getByRole('link', { name: 'View New Queue Album' })).toBeVisible();
+		const animations = () => page.locator('html').getAttribute('data-queue-animations');
+		if (reducedMotion === 'no-preference') await expect.poll(animations).toBe('1');
+
+		await page.getByRole('region', { name: 'Next up' }).getByRole('button', { name: 'Mark as listened' }).click();
+		const listen = page.getByRole('dialog', { name: 'Mark as listened' });
+		await listen.getByRole('button', { name: 'Save listen' }).click();
+		await expect(page.getByRole('status').filter({ hasText: 'Album marked as listened' })).toBeVisible();
+		await expect(queue.getByRole('listitem')).toHaveCount(0);
+		await expect(page.getByRole('heading', { name: 'Nothing in your queue' })).toBeVisible();
+		expect(await animations()).toBe(reducedMotion === 'reduce' ? null : '2');
+	});
+}
+
 test('library search ranks matches offline and restores the selected sort', async ({ page, context }) => {
 	await openAlbums(page, [
 		...albums,

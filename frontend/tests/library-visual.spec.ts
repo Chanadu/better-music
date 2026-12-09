@@ -71,7 +71,10 @@ for (const [layout, viewport, isMobile] of [
 
 				// Keep the default sans-serif font consistent across Linux distributions.
 				await page.addStyleTag({ content: ':root { --font-sans: Arial, sans-serif; }' });
-				await expect(page).toHaveScreenshot(`${name}-${layout}.png`);
+				await expect(page).toHaveScreenshot(`${name}-${layout}.png`, {
+					// Allow minor desktop rasterization differences between Linux environments.
+					maxDiffPixels: isMobile ? 0 : 100,
+				});
 			});
 		}
 	});
