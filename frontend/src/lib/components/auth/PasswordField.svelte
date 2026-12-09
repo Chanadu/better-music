@@ -26,10 +26,7 @@
 
 <div class="flex w-full flex-col gap-1.5">
 	{#if slate && label}<span class="text-sm font-medium text-(--bm-text-muted)">{label}</span>{/if}
-	<label
-		class={slate ? 'account-field flex items-center gap-2' : 'input w-full'}
-		class:validator={validate && !slate}
-	>
+	<div class={slate ? 'account-field flex items-center gap-2' : 'input w-full'} class:validator={validate && !slate}>
 		<LockIcon class="h-[1em] opacity-50" />
 
 		<input
@@ -48,15 +45,17 @@
 
 		<button
 			type="button"
-			class="btn hover-lift btn-square btn-ghost btn-xs swap swap-rotate"
-			class:swap-active={shown}
+			class="library-nav-focus grid size-8 shrink-0 place-items-center rounded-md text-(--bm-text-muted) hover:bg-current/10 hover:text-(--bm-text) active:bg-current/10"
 			aria-label={shown ? 'Hide password' : 'Show password'}
 			onclick={() => (shown = !shown)}
 		>
-			<EyeIcon class="swap-off h-4 w-4" />
-			<EyeOffIcon class="swap-on h-4 w-4" />
+			{#if shown}
+				<EyeOffIcon class="size-4" />
+			{:else}
+				<EyeIcon class="size-4" />
+			{/if}
 		</button>
-	</label>
+	</div>
 
 	{#if validate && slate && value && value.length < minimumLength}
 		<p class="text-xs text-(--bm-danger)">Enter at least {minimumLength} characters.</p>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { Disc3, LoaderCircle } from '@lucide/svelte';
 	import RecordSyncBadge from '$lib/components/common/RecordSyncBadge.svelte';
 	import MediaThumbnail from '$lib/components/common/MediaThumbnail.svelte';
 	import AlbumDetailActions from '$lib/components/albums/AlbumDetailActions.svelte';
@@ -10,7 +11,6 @@
 	import EditAlbumModal from '$lib/components/albums/EditAlbumModal.svelte';
 	import AlbumNotes from '$lib/components/albums/AlbumNotes.svelte';
 	import DeleteConfirmationDialog from '$lib/components/common/DeleteConfirmationDialog.svelte';
-	import SadFaceIcon from '$lib/components/icons/SadFaceIcon.svelte';
 	import { getReturnHref, withReturnTo } from '$lib/scripts/navigation';
 	import { destinations } from '$lib/scripts/library-navigation';
 	import { database, albumsLibrary, parseEntityId } from '$lib/scripts/database';
@@ -30,11 +30,7 @@
 		validId ? $database?.albums.find((item) => item.id === id && item.artist_id === artistId) : undefined,
 	);
 	let artist = $derived(validId ? $database?.artists.find((item) => item.id === artistId) : undefined);
-	let status = $derived(
-		!validId || ($database && (!album || !artist)) ? 'Album not found.'
-		: album && artist ? ''
-		: 'Loading album...',
-	);
+	let loading = $derived(validId && !$database);
 
 	async function deleteAlbum() {
 		if (!album) return;
@@ -50,25 +46,22 @@
 	</title>
 </svelte:head>
 
-{#if status}
-	<div class="flex min-h-72 items-center justify-center">
-		{#if status === 'Loading album...'}
-			<span class="loading loading-lg text-base-content" aria-label={status}> </span>
+{#if !album || !artist}
+	<div class="flex min-h-72 items-center justify-center text-center text-(--bm-text-muted)">
+		{#if loading}
+			<p role="status" class="flex items-center gap-2">
+				<LoaderCircle size={20} class="motion-safe:animate-spin" aria-hidden="true" />
+				Loading album…
+			</p>
 		{:else}
-			<div class="text-center">
-				<div class="bg-base-200 mx-auto mb-4 flex size-14 items-center justify-center rounded-full">
-					<SadFaceIcon class="text-base-content/50 size-6" />
-				</div>
-
-				<p class="text-base-content/60">
-					{status}
-				</p>
-
-				<div class="mt-3"><LibraryBackLink href="/albums" label="Back to albums" /></div>
+			<div class="grid justify-items-center gap-3">
+				<Disc3 size={32} class="text-(--bm-accent)" aria-hidden="true" />
+				<p>Album not found.</p>
+				<LibraryBackLink href="/albums" label="Back to albums" />
 			</div>
 		{/if}
 	</div>
-{:else if album && artist}
+{:else}
 	<article class="relative mx-auto max-w-7xl">
 		{#key album.id}
 			<DetailHeader

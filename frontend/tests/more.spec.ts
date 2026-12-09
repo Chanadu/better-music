@@ -317,6 +317,7 @@ for (const version of [1, 2] as const) {
 }
 
 test('change email and password use borderless panels and fields', async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 844 });
 	await mockLibrary(page, albums);
 	await page.route('**/api/account', (route) => route.fulfill({ json: { email: 'listener@example.com' } }));
 	await page.goto('/more');
@@ -331,6 +332,19 @@ test('change email and password use borderless panels and fields', async ({ page
 		const password = dialog.getByLabel('Current password', { exact: true });
 		await password.focus();
 		await expect(password.locator('..')).toHaveCSS('border-top-width', '0px');
+		await password.fill('example-password');
+		const toggle = password.locator('..').getByRole('button', { name: 'Show password' });
+		await expect(toggle).toBeInViewport({ ratio: 1 });
+		await expect(toggle.locator('svg')).toHaveCount(1);
+		await expect(toggle).toHaveCSS('cursor', 'pointer');
+		await toggle.press('Space');
+		await expect(password).toHaveAttribute('type', 'text');
+		const hide = password.locator('..').getByRole('button', { name: 'Hide password' });
+		await expect(hide).toBeFocused();
+		await expect(hide).toHaveCSS('outline-width', '2px');
+		await hide.click();
+		await expect(password).toHaveAttribute('type', 'password');
+		await expect(password).toHaveValue('example-password');
 		if (title === 'Change email') {
 			const email = dialog.getByRole('textbox', { name: 'New email' });
 			await expect(email).toHaveValue('listener@example.com');

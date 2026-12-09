@@ -1,5 +1,47 @@
 import { expect, test } from '@playwright/test';
-import { albums, mockLibrary, openAlbums } from './support/library';
+import { albums, artist, mockLibrary, openAlbums } from './support/library';
+
+test('album detail shows loading, inline storage retry, and a missing album', async ({ page }) => {
+	await mockLibrary(page, []);
+	await page.addInitScript(() => {
+		const open = indexedDB.open.bind(indexedDB);
+		Object.defineProperty(indexedDB, 'open', {
+			configurable: true,
+			value(name: string, version?: number) {
+				if (!sessionStorage.getItem('test-storage-ready')) throw new Error('Test storage failure');
+				return open(name, version);
+			},
+		});
+	});
+	await page.goto(`/album?id=${albums[0].id}&artist_id=${artist.id}`);
+
+	await expect(page.getByRole('status').filter({ hasText: 'Loading album' })).toBeVisible();
+	const alert = page.getByRole('alert').filter({ hasText: 'Unable to save on this device' });
+	await expect(alert).toContainText('Test storage failure');
+	const retry = alert.getByRole('button', { name: 'Try again' });
+	await retry.evaluate((button) => {
+		// Record the busy state even if the simulated retry rejects before the next render frame.
+		const observer = new MutationObserver((records) => {
+			if (records.some((record) => record.oldValue !== null)) {
+				button.setAttribute('data-test-retry-finished', 'true');
+				observer.disconnect();
+			}
+		});
+		observer.observe(button, { attributeFilter: ['disabled'], attributeOldValue: true });
+	});
+	await retry.press('Enter');
+	await expect(retry).toHaveAttribute('data-test-retry-finished', 'true');
+	await expect(retry).toBeEnabled();
+	await expect(alert).toContainText('Test storage failure');
+
+	// Dexie caches failed opens for the lifetime of the document.
+	await page.evaluate(() => sessionStorage.setItem('test-storage-ready', 'yes'));
+	await page.reload();
+	await expect(alert).toBeHidden();
+	await expect(page.getByText('Album not found.')).toBeVisible();
+	await page.getByRole('link', { name: 'Back to albums' }).click();
+	await expect(page).toHaveURL(/\/albums$/);
+});
 
 test('Albums renders a window of history rows on desktop and mobile', async ({ page }) => {
 	const library = Array.from({ length: 350 }, (_, index) => ({

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { LoaderCircle } from '@lucide/svelte';
+
 	let { message, onretry }: { message: string; onretry: () => Promise<unknown> } = $props();
 	let retrying = $state(false);
 	let retryError = $state('');
@@ -16,26 +18,26 @@
 	}
 </script>
 
-<div class="border-error/20 bg-error/5 rounded-xl border p-4" role="alert">
+<div class="rounded-xl border border-(--bm-danger)/20 bg-(--bm-danger)/10 p-4" role="alert">
 	<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 		<div class="min-w-0">
-			<p class="text-error text-sm font-semibold">Unable to save on this device</p>
+			<p class="text-sm font-semibold text-(--bm-danger)">Unable to save on this device</p>
 
-			<p class="text-base-content/70 mt-1 text-sm leading-relaxed wrap-break-word">
+			<p class="mt-1 text-sm leading-relaxed wrap-break-word text-(--bm-text-muted)">
 				{retryError || message}
 			</p>
 		</div>
 
 		<button
 			type="button"
-			class="btn btn-error btn-soft btn-sm hover-lift shrink-0 self-start rounded-full sm:self-auto"
+			class="library-dialog-button shrink-0 self-start bg-(--bm-secondary) text-(--bm-text) enabled:hover:brightness-110 sm:self-auto"
 			disabled={retrying}
 			onclick={retry}
 		>
 			{#if retrying}
-				<span class="loading loading-xs" aria-hidden="true"> </span>
+				<LoaderCircle size={16} class="motion-safe:animate-spin" aria-hidden="true" />
 			{/if}
-			{retrying ? 'Trying...' : 'Try again'}
+			{retrying ? 'Trying…' : 'Try again'}
 		</button>
 	</div>
 </div>

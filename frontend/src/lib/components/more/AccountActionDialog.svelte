@@ -80,7 +80,7 @@
 		:	'You’ll be signed out after this change.'}
 	</p>
 
-	<form class="mt-5 grid gap-4" aria-busy={busy} onsubmit={submit}>
+	<form class="mt-5 grid grid-cols-1 gap-4" aria-busy={busy} onsubmit={submit}>
 		{#if action === 'email'}
 			<FloatingField label="New email">
 				<input

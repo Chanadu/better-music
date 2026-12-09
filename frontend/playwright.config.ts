@@ -11,7 +11,8 @@ export default defineConfig({
 	},
 	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 1000 } } }],
 	webServer: {
-		command: 'npm run dev -- --host 127.0.0.1 --port 4173 --strictPort',
+		// Test a fixed build so a development-server reload cannot reset a browser interaction.
+		command: 'npm run build && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
 		url: baseURL,
 	},
 });
