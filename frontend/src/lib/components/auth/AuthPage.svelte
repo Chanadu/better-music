@@ -1,40 +1,34 @@
 <script lang="ts">
 	import AuthForm from './AuthForm.svelte';
+	import AuthShell from './AuthShell.svelte';
 	import { getCurrentUserId, type AuthMode } from '$lib/scripts/auth';
-	let { mode }: { mode: AuthMode } = $props();
+
+	let { mode, checking = false }: { mode: AuthMode; checking?: boolean } = $props();
+	let signingIn = $derived(mode === 'login');
+	let hasSavedAccount = $derived(signingIn && !checking && getCurrentUserId() !== null);
 </script>
 
-<div class="hero min-h-screen">
-	<div class="hero-content w-full max-w-lg flex-col">
-		<div class="text-center">
-			<h1 class="text-2xl font-semibold">{mode === 'login' ? 'Login' : 'Create Account'}</h1>
-		</div>
+<AuthShell title={signingIn ? 'Sign in' : 'Create account'}>
+	{#if checking}
+		<p role="status" class="text-sm text-(--bm-text-muted)">Checking your session…</p>
+	{:else}
+		{#if hasSavedAccount}
+			<p class="mb-5 text-sm/relaxed text-(--bm-text-muted)">
+				Sign in with the account that owns the library saved on this device.
+			</p>
+		{/if}
+		<AuthForm {mode} />
+	{/if}
 
-		<div class="card bg-base-200 w-full">
-			<div class="card-body">
-				<AuthForm {mode} />
-				{#if mode === 'login'}
-					<p class="text-center text-sm">
-						<a href="/forgot-password" class="link link-primary">Forgot password?</a>
-					</p>
-					{#if getCurrentUserId() !== null}
-						<p class="text-base-content/70 text-center text-sm">
-							Sign in with the account that owns the library saved on this device.
-						</p>
-						<p class="text-center text-sm"><a href="/" class="link">Return to your saved library</a></p>
-					{/if}
-				{/if}
-
-				<p class="text-base-content/70 mt-2 text-center text-sm">
-					{#if mode === 'login'}
-						Need an account?
-						<a href="/create-account" class="link link-primary hover-lift inline-block">Create account</a>
-					{:else}
-						Already have an account?
-						<a href="/login" class="link link-primary hover-lift inline-block">Log in</a>
-					{/if}
-				</p>
-			</div>
-		</div>
-	</div>
-</div>
+	{#snippet footer()}
+		{#if !checking}
+			{#if hasSavedAccount}
+				<a class="auth-link self-center" href="/" data-sveltekit-reload>Return to your saved library</a>
+			{:else if signingIn}
+				<p>New to Better Music? <a class="auth-link" href="/create-account">Create an account</a></p>
+			{:else}
+				<p>Already have an account? <a class="auth-link" href="/login">Sign in</a></p>
+			{/if}
+		{/if}
+	{/snippet}
+</AuthShell>

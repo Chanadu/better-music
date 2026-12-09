@@ -7,59 +7,86 @@
 		value = $bindable(''),
 		shown = $bindable(false),
 		autocomplete = 'current-password',
-		hint,
 		minimumLength = 4,
 		label,
 		validate = true,
-		slate = false,
+		auth = false,
+		name = 'password',
+		placeholder = 'password',
+		hint,
+		error,
+		required = validate,
 	}: {
 		value?: string;
 		shown?: boolean;
 		autocomplete?: 'current-password' | 'new-password';
-		hint?: string;
 		minimumLength?: number;
-		label?: string;
+		label: string;
 		validate?: boolean;
-		slate?: boolean;
+		auth?: boolean;
+		name?: string;
+		placeholder?: string;
+		hint?: string;
+		error?: string;
+		required?: boolean;
 	} = $props();
+
+	const id = $props.id();
+	let message = $derived(
+		error ||
+			(validate && value && value.length < minimumLength ? `Enter at least ${minimumLength} characters.` : hint),
+	);
 </script>
 
 <div class="flex w-full flex-col gap-1.5">
-	{#if slate && label}<span class="text-sm font-medium text-(--bm-text-muted)">{label}</span>{/if}
-	<div class={slate ? 'account-field flex items-center gap-2' : 'input w-full'} class:validator={validate && !slate}>
-		<LockIcon class="h-[1em] opacity-50" />
+	<label for={id} class={auth ? 'auth-label' : 'text-sm font-medium text-(--bm-text-muted)'}>
+		{label}
+	</label>
+	<div class={auth ? 'auth-control flex items-center pe-1' : 'account-field flex items-center gap-2'}>
+		{#if !auth}<LockIcon class="h-[1em] opacity-50" />{/if}
 
 		<input
+			{id}
+			{name}
 			type={shown ? 'text' : 'password'}
-			name="password"
-			class={slate ?
-				'min-w-0 grow appearance-none border-0 bg-transparent p-0 shadow-none outline-none'
-			:	undefined}
-			placeholder="password"
-			required={validate}
+			class={[
+				'min-w-0 grow appearance-none border-0 bg-transparent p-0 shadow-none outline-none',
+				auth && 'min-h-12 w-0 placeholder:text-(--bm-text-muted) focus-visible:outline-none',
+			]}
+			{placeholder}
+			{required}
 			minlength={validate ? minimumLength : undefined}
-			aria-label={label}
+			aria-invalid={error ? true : undefined}
+			aria-describedby={message ? `${id}-message` : undefined}
 			{autocomplete}
 			bind:value
 		/>
 
 		<button
 			type="button"
-			class="library-nav-focus grid size-8 shrink-0 place-items-center rounded-md text-(--bm-text-muted) hover:bg-current/10 hover:text-(--bm-text) active:bg-current/10"
-			aria-label={shown ? 'Hide password' : 'Show password'}
+			class={[
+				'library-nav-focus grid shrink-0 place-items-center rounded-md text-(--bm-text-muted) hover:bg-current/10 hover:text-(--bm-text) active:bg-current/10',
+				auth ? 'size-11' : 'size-8',
+			]}
+			aria-label={`${shown ? 'Hide' : 'Show'} ${auth ? label.toLowerCase() : 'password'}`}
 			onclick={() => (shown = !shown)}
 		>
 			{#if shown}
-				<EyeOffIcon class="size-4" />
+				<EyeOffIcon class={auth ? 'size-5' : 'size-4'} />
 			{:else}
-				<EyeIcon class="size-4" />
+				<EyeIcon class={auth ? 'size-5' : 'size-4'} />
 			{/if}
 		</button>
 	</div>
 
-	{#if validate && slate && value && value.length < minimumLength}
-		<p class="text-xs text-(--bm-danger)">Enter at least {minimumLength} characters.</p>
-	{:else if validate && !slate}
-		<div class="validator-hint hidden w-full">{hint ?? `Enter at least ${minimumLength} characters`}</div>
+	{#if message}
+		<p
+			id={`${id}-message`}
+			class={error || (validate && message !== hint) ?
+				'text-sm text-(--bm-danger)'
+			:	'text-sm text-(--bm-text-muted)'}
+		>
+			{message}
+		</p>
 	{/if}
 </div>

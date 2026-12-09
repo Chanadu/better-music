@@ -1,131 +1,76 @@
 <script lang="ts">
 	import { authenticate, type AuthMode } from '$lib/scripts/auth';
+	import AuthSubmit from './AuthSubmit.svelte';
+	import NewPasswordFields from './NewPasswordFields.svelte';
 	import PasswordField from './PasswordField.svelte';
-	import EmailIcon from '../icons/EmailIcon.svelte';
 
 	let { mode }: { mode: AuthMode } = $props();
-
+	let registering = $derived(mode === 'register');
 	let email = $state('');
 	let password = $state('');
-	let confirmPassword = $state('');
-	let showPassword = $state(false);
-	let showConfirm = $state(false);
 	let busy = $state(false);
 	let error = $state('');
-
-	let copy = $derived.by(() => {
-		if (mode === 'login') {
-			return {
-				button: 'Login',
-				loadingLabel: 'Logging in',
-				passwordAutocomplete: 'current-password' as const,
-			};
-		}
-
-		return {
-			button: 'Create',
-			loadingLabel: 'Creating',
-			passwordAutocomplete: 'new-password' as const,
-		};
-	});
-
-	function isValidEmail(value: string) {
-		if ([...value].some((character) => character.trim() === '')) return false;
-
-		const parts = value.split('@');
-		if (parts.length !== 2 || !parts[0] || !parts[1]) return false;
-
-		const lastDot = parts[1].lastIndexOf('.');
-		return lastDot > 0 && lastDot < parts[1].length - 1;
-	}
-
-	let valid = $derived(
-		mode === 'login' || (isValidEmail(email) && password.length >= 8 && confirmPassword === password),
-	);
+	let newPasswords: NewPasswordFields | undefined = $state();
+	const emailId = $props.id();
 
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
-
-		if (!valid || busy) return;
-		busy = true;
+		if (busy) return;
 		error = '';
+		if (registering && !newPasswords?.validate()) return;
 
+		busy = true;
 		try {
 			await authenticate(mode, email, password);
 			location.assign('/');
-		} catch (e) {
-			error = e instanceof Error ? e.message : 'Could not reach the server. Please try again.';
-		} finally {
+		} catch (value) {
+			error = value instanceof Error ? value.message : 'Could not reach the server. Please try again.';
 			busy = false;
 		}
 	}
 </script>
 
-<form onsubmit={submit}>
-	<fieldset class="fieldset gap-4">
-		<div class="flex flex-col gap-2">
-			<div class="label">Email</div>
-			<div class="flex w-full flex-col gap-1">
-				<label class="input w-full" class:validator={mode === 'register'}>
-					<EmailIcon class="h-[1em] opacity-50" />
-					<input
-						type={mode === 'register' ? 'email' : 'text'}
-						name="email"
-						placeholder="mail@site.com"
-						autocomplete="email"
-						required={mode === 'register'}
-						bind:value={email}
-					/>
-				</label>
-				{#if mode === 'register'}
-					<div class="validator-hint hidden w-full">Enter valid email address</div>
-				{/if}
-			</div>
-		</div>
-
-		<div class="flex flex-col gap-2">
-			<div class="label">Password</div>
-			<PasswordField
-				bind:value={password}
-				bind:shown={showPassword}
-				autocomplete={copy.passwordAutocomplete}
-				label="Password"
-				minimumLength={mode === 'register' ? 8 : 4}
-				hint={mode === 'register' ? 'Use at least 8 characters, including a letter and a number' : undefined}
-				validate={mode === 'register'}
+<form class="flex grow flex-col" aria-busy={busy} onsubmit={submit}>
+	<div class="grid grid-cols-1 gap-4 sm:gap-5">
+		<div class="grid grid-cols-1 gap-1.5">
+			<label for={emailId} class="auth-label">Email address</label>
+			<input
+				id={emailId}
+				class="auth-control pe-3.5"
+				type={registering ? 'email' : 'text'}
+				inputmode="email"
+				name="email"
+				placeholder="you@example.com"
+				autocomplete="username"
+				autocapitalize="none"
+				spellcheck={false}
+				required
+				bind:value={email}
 			/>
 		</div>
-		{#if mode === 'register'}
-			<div class="flex flex-col gap-2">
-				<div class="label">Confirm password</div>
-				<PasswordField
-					label="Confirm password"
-					bind:value={confirmPassword}
-					bind:shown={showConfirm}
-					autocomplete="new-password"
-					hint="Passwords must match"
-				/>
-			</div>
+
+		{#if registering}
+			<NewPasswordFields bind:this={newPasswords} bind:password />
+		{:else}
+			<PasswordField
+				auth
+				label="Password"
+				placeholder="Enter your password"
+				bind:value={password}
+				validate={false}
+				required
+			/>
+			<a href="/forgot-password" class="auth-link w-fit text-sm">Forgot password?</a>
 		{/if}
 
-		{#if error}
-			<p class="text-error text-sm" class:text-center={mode === 'login'}>
-				{error}
-			</p>
-		{/if}
+		{#if error}<p class="auth-error" role="alert">{error}</p>{/if}
+	</div>
 
-		<button
-			type="submit"
-			class="btn hover-lift btn-primary mx-auto mt-4 w-min"
-			class:btn-disabled={!valid || busy}
-			disabled={!valid || busy}
-		>
-			{copy.button}
-		</button>
-		{#if busy}
-			<div class="text-base-content flex justify-center" aria-live="polite">
-				<span class="loading" class:loading-dots={mode === 'login'} aria-label={copy.loadingLabel}></span>
-			</div>
-		{/if}
-	</fieldset>
+	<div class="mt-auto pt-7 sm:mt-0 sm:pt-8">
+		<AuthSubmit
+			label={registering ? 'Create account' : 'Sign in'}
+			pendingLabel={registering ? 'Creating account…' : 'Signing in…'}
+			{busy}
+		/>
+	</div>
 </form>

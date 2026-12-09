@@ -1,78 +1,73 @@
 <script lang="ts">
-	import { resetPassword, getCurrentUserId } from '$lib/scripts/auth';
-	import PasswordField from './PasswordField.svelte';
+	import { replaceState } from '$app/navigation';
+	import { onDestroy } from 'svelte';
+	import { page } from '$app/state';
+	import { getCurrentUserId, resetPassword } from '$lib/scripts/auth';
+	import AuthShell from './AuthShell.svelte';
+	import AuthSubmit from './AuthSubmit.svelte';
+	import NewPasswordFields from './NewPasswordFields.svelte';
 
 	let password = $state('');
-	let confirm = $state('');
-	let shown = $state(false);
 	let busy = $state(false);
 	let complete = $state(false);
 	let error = $state('');
+	let hasToken = $derived(Boolean(page.url.searchParams.get('token')?.trim()));
+	let newPasswords: NewPasswordFields | undefined = $state();
+	let active = true;
+	onDestroy(() => (active = false));
 
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
-
-		if (busy) return;
-		busy = true;
+		if (busy || !hasToken) return;
 		error = '';
+		if (!newPasswords?.validate()) return;
 
+		busy = true;
+		const originalUrl = location.href;
 		try {
-			if (password !== confirm) throw new Error('Passwords must match.');
-
 			await resetPassword(password);
+			if (!active || location.href !== originalUrl) return;
+			password = '';
 			complete = true;
+
+			// The single-use token no longer needs to be in the current history entry.
+			const cleanedUrl = new URL(originalUrl);
+			cleanedUrl.searchParams.delete('token');
+			replaceState(cleanedUrl, page.state);
 		} catch (value) {
-			error = value instanceof Error ? value.message : 'Could not reach the server. Try again.';
+			error = value instanceof Error ? value.message : 'Could not reach the server. Please try again.';
 		} finally {
 			busy = false;
 		}
 	}
 </script>
 
-<div class="hero min-h-screen">
-	<div class="hero-content w-full max-w-lg flex-col">
-		<h1 class="text-2xl font-semibold">Choose a new password</h1>
-		<div class="card bg-base-200 w-full">
-			<div class="card-body">
-				{#if complete}
-					<p role="status">Password updated. Sign in to resume syncing your saved library.</p>
-				{:else}
-					<p class="text-sm">Use at least 8 characters, including a letter and a number.</p>
-					<form onsubmit={submit} class="flex flex-col gap-4">
-						<div>
-							<span>New password</span>
-							<PasswordField
-								label="New password"
-								minimumLength={8}
-								bind:value={password}
-								bind:shown
-								autocomplete="new-password"
-								hint="Use at least 8 characters, including a letter and a number"
-							/>
-						</div>
-						<label
-							>Confirm password<input
-								class="input w-full"
-								type="password"
-								autocomplete="new-password"
-								required
-								minlength="8"
-								bind:value={confirm}
-							/></label
-						>
-						{#if error}<p class="text-error text-sm" role="alert">{error}</p>{/if}
-						<button
-							class="btn btn-primary"
-							type="submit"
-							disabled={busy || password.length < 8 || password !== confirm}
-							>{busy ? 'Please wait...' : 'Save password'}</button
-						>
-					</form>
-				{/if}
-				<a class="link link-primary text-center" href="/login">Back to login</a>
-				{#if getCurrentUserId() !== null}<a class="link text-center" href="/">Return to your saved library</a
-					>{/if}
-			</div>
+<AuthShell title={complete ? 'Password updated' : 'Choose a new password'}>
+	{#if complete}
+		<p role="status" class="flex grow items-start text-sm/relaxed text-(--bm-text-muted)">
+			Password updated. Sign in to resume syncing your saved library.
+		</p>
+	{:else if !hasToken}
+		<div class="flex grow flex-col gap-4">
+			<p role="alert" class="auth-error">
+				Open the single-use reset link from your administrator to choose a new password.
+			</p>
+			<a class="auth-link w-fit text-sm" href="/forgot-password">Get a new reset link</a>
 		</div>
-	</div>
-</div>
+	{:else}
+		<form class="flex grow flex-col" aria-busy={busy} onsubmit={submit}>
+			<NewPasswordFields reset bind:this={newPasswords} bind:password />
+			{#if error}<p class="auth-error mt-4" role="alert">{error}</p>{/if}
+			<div class="mt-auto pt-7 sm:mt-0">
+				<AuthSubmit label="Save password" pendingLabel="Saving password…" {busy} />
+			</div>
+		</form>
+	{/if}
+
+	{#snippet footer()}
+		<a class="auth-link self-center" href="/login">Back to sign in</a>
+		{#if getCurrentUserId() !== null}
+			<a class="auth-link self-center" href="/" data-sveltekit-reload>Return to your saved library</a>
+		{/if}
+	{/snippet}
+</AuthShell>

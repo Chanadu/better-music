@@ -95,7 +95,6 @@
 		{/if}
 
 		<PasswordField
-			slate
 			label="Current password"
 			bind:value={currentPassword}
 			bind:shown={shown.current}
@@ -104,7 +103,6 @@
 
 		{#if action === 'password'}
 			<PasswordField
-				slate
 				label="New password"
 				minimumLength={8}
 				bind:value={newPassword}
@@ -112,13 +110,11 @@
 				autocomplete="new-password"
 			/>
 			<PasswordField
-				slate
 				label="Confirm new password"
 				minimumLength={8}
 				bind:value={confirmPassword}
 				bind:shown={shown.confirm}
 				autocomplete="new-password"
-				hint="Passwords must match"
 			/>
 		{/if}
 

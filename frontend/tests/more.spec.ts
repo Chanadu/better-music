@@ -210,6 +210,8 @@ test('import overwrites matching records and keeps other albums', async ({ page 
 	await mockLibrary(page, albums);
 	await page.route('**/api/sync/*/push', (route) => route.fulfill({ json: [] }));
 	await page.goto('/more');
+	const sync = page.getByRole('region', { name: 'Library sync' });
+	await expect(sync.getByRole('status')).toHaveText('Library is up to date');
 	const chart = page.getByRole('figure');
 	await expect(chart.getByTitle('5 stars, 1 album')).toBeVisible();
 

@@ -20,6 +20,4 @@
 	});
 </script>
 
-{#if showLogin}
-	<AuthPage mode="login" />
-{/if}
+<AuthPage mode="login" checking={!showLogin} />

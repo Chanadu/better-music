@@ -199,3 +199,19 @@
 @utility account-field {
 	@apply min-h-11 w-full min-w-0 appearance-none rounded-lg border-0 bg-(--bm-secondary) px-3 py-2 text-base text-(--bm-text) shadow-none outline-none placeholder:text-(--bm-text-muted) focus-within:bg-(--bm-secondary)/65;
 }
+
+@utility auth-label {
+	@apply text-sm font-semibold text-(--bm-text);
+}
+
+@utility auth-control {
+	@apply min-h-12 w-full min-w-0 rounded-lg border border-(--bm-accent)/65 bg-(--bm-secondary) ps-3.5 text-base text-(--bm-text) caret-(--bm-primary) outline-none placeholder:text-(--bm-text-muted) focus-within:border-(--bm-accent) focus-within:ring-1 focus-within:ring-(--bm-accent) has-aria-invalid:border-(--bm-danger);
+}
+
+@utility auth-link {
+	@apply rounded-xs font-semibold text-(--bm-primary) underline decoration-(--bm-primary)/55 underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--bm-accent);
+}
+
+@utility auth-error {
+	@apply rounded-lg border border-(--bm-danger)/35 bg-(--bm-danger)/10 px-3 py-2.5 text-sm/relaxed text-(--bm-danger);
+}
