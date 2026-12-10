@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { albums, mockLibrary } from './support/library';
+import { accountEmail, albums, mockLibrary } from './support/library';
 
-const accountEmail = 'listener@example.com';
 const queuedAlbum = {
 	...albums[0],
 	id: '00000000-0000-4000-8000-000000000014',
@@ -61,7 +60,6 @@ for (const [layout, viewport, isMobile] of [
 			test(`${name} matches its screenshot baseline`, async ({ page }) => {
 				await page.clock.setFixedTime(new Date('2026-01-15T12:00:00Z'));
 				await mockLibrary(page, [...albums, queuedAlbum]);
-				await page.route('**/api/account', (route) => route.fulfill({ json: { email: accountEmail } }));
 				await page.goto(url);
 				await expect(ready(page)).toBeVisible();
 				if (name === 'more') {

@@ -3,6 +3,7 @@ import type { Album, AlbumPodium, Artist, PullLibraryRequest } from '../../src/l
 
 const userId = '00000000-0000-4000-8000-000000000001';
 const createdAt = '2026-01-01T00:00:00Z';
+export const accountEmail = 'listener@example.com';
 export const artist: Artist = {
 	id: '00000000-0000-4000-8000-000000000002',
 	name: 'Test Artist',
@@ -30,6 +31,10 @@ export const albums: Album[] = ['First Album', 'Second Album', 'Third Album', 'F
 
 export async function mockLibrary(page: Page, library: Album[], artists = [artist]) {
 	await page.addInitScript((id) => localStorage.setItem('betterMusicUserId', id), userId);
+	await page.route('**/api/account', (route) => {
+		if (route.request().method() !== 'GET') return route.fallback();
+		return route.fulfill({ json: { email: accountEmail } });
+	});
 
 	await page.route('**/api/auth/session/refresh', (route) =>
 		route.fulfill({

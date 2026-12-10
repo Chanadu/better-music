@@ -4,6 +4,8 @@
 	import { Headphones, LibraryBig, SearchX } from '@lucide/svelte';
 	import { database } from '$lib/scripts/database';
 	import { untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
+	import { slide } from 'svelte/transition';
 	import { createLibrarySearch } from '$lib/scripts/library-search';
 	import { useSortPreference } from '$lib/scripts/sort-preferences.svelte';
 	import AlbumHistory from './AlbumHistory.svelte';
@@ -21,6 +23,8 @@
 	}: { mode: 'listened' | 'unlistened'; query?: string; showCreate?: boolean } = $props();
 
 	const queueHeading = $props.id();
+	const reduceMotion = new MediaQuery('(prefers-reduced-motion: reduce)');
+	const queueMotionDuration = $derived(reduceMotion.current ? 0 : 180);
 
 	const listened = $derived(mode === 'listened');
 	const columns = $derived(listened ? historyColumns : queueColumns);
@@ -131,9 +135,9 @@
 			<h1 class="text-3xl font-semibold tracking-tight lg:text-4xl">Listen</h1>
 			{#if showCreate}<CreateFab type="album" inline />{/if}
 		</header>
-		<div class={['grid items-start gap-6', showNext && 'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-8']}>
+		<div class="grid items-start gap-6 lg:gap-8 lg:has-[>[data-next-up]]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
 			{#if showNext}
-				<div class="min-w-0 lg:sticky lg:top-6">
+				<div class="min-w-0 lg:sticky lg:top-6" data-next-up out:slide={{ duration: queueMotionDuration }}>
 					<NextAlbum compact />
 				</div>
 			{/if}
@@ -150,10 +154,15 @@
 						bind:reversed={sorting.reversed}
 					/>
 				</div>
-				{#if items.length}
-					<AlbumQueue {items} bind:sort={sorting.sort} bind:reversed={sorting.reversed} />
+				{#if $database}
+					<AlbumQueue
+						{items}
+						motionDuration={queueMotionDuration}
+						bind:sort={sorting.sort}
+						bind:reversed={sorting.reversed}
+					/>
 				{/if}
-				{@render collectionStatus()}
+				<div class="peer-has-[li]:hidden">{@render collectionStatus()}</div>
 			</section>
 		</div>
 	{/if}

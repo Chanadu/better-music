@@ -52,7 +52,8 @@
 		function reset(event: Event) {
 			if (!(event.target instanceof Element)) return;
 			const controls = event.target.closest('.navbar, [data-library-controls]');
-			if (!controls || (event.type !== 'change' && !event.target.matches('input[type="search"]'))) return;
+			const search = event.target.matches('input[type="search"]');
+			if (!controls || event.type !== (search ? 'input' : 'change')) return;
 
 			if (href === '/listen') {
 				const top = controls.getBoundingClientRect().top - node.getBoundingClientRect().top;

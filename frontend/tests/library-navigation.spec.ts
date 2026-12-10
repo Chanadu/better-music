@@ -55,6 +55,55 @@ test.describe('on a touchscreen', () => {
 			await expect(row).toBeVisible();
 		}
 	});
+
+	test('leaving a focused queue search preserves its results and scroll position', async ({ page, context }) => {
+		const queued = Array.from({ length: 35 }, (_, index) => ({
+			...albums[0],
+			id: `00000000-0000-4000-8000-${String(10000 + index).padStart(12, '0')}`,
+			title: `Queued Record ${index + 1}`,
+			listened: false,
+			listened_at: null,
+			rating: null,
+		}));
+		await mockLibrary(page, queued);
+		await page.goto('/listen');
+		const listen = page.locator('[data-library-scroll][aria-label="Listen"]');
+		const rows = listen.getByRole('list', { name: 'Listening queue' }).getByRole('link');
+		await expect(rows).toHaveCount(35);
+		await listen.getByRole('button', { name: 'Show queue search' }).tap();
+		const search = listen.locator('input[type="search"]').filter({ visible: true });
+		await search.fill('Queued Record');
+		await listen.evaluate((section) => (section.scrollTop = 995));
+		await expect(search).toBeFocused();
+		await expect.poll(() => listen.evaluate((section) => section.scrollTop)).toBe(995);
+
+		const client = await context.newCDPSession(page);
+		await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 320, y: 445 }] });
+		for (const x of [275, 220, 155, 95]) {
+			await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 445 }] });
+		}
+		await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+		await expect(page).toHaveURL(/\/more$/);
+		await expect(listen).toHaveAttribute('inert', '');
+		await expect(search).not.toBeFocused();
+
+		await page.getByRole('navigation', { name: 'Library' }).getByRole('link', { name: 'Listen' }).press('Enter');
+		await expect(page).toHaveURL(/\/listen$/);
+		await expect(search).toHaveValue('Queued Record');
+		await expect.poll(() => listen.evaluate((section) => section.scrollTop)).toBe(995);
+
+		const viewportTop = (await bounds(listen)).y;
+		const visibleRow = await rows.evaluateAll((links, top) => {
+			return links.findIndex((link) => link.getBoundingClientRect().top >= top + 50);
+		}, viewportTop);
+		expect(visibleRow).toBeGreaterThan(-1);
+		await rows.nth(visibleRow).tap();
+		await expect(page).toHaveURL(/\/album\?/);
+		await page.goBack();
+		await expect(page).toHaveURL(/\/listen$/);
+		await expect(search).toHaveValue('Queued Record');
+		await expect.poll(() => listen.evaluate((section) => section.scrollTop)).toBe(995);
+	});
 });
 
 test('mobile artwork extends into the top safe area while navigation stays below it', async ({ page }) => {

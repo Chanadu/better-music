@@ -42,6 +42,10 @@ function credentialsResponse() {
 }
 
 async function mockSignedInLibrary(page: Page) {
+	await page.route('**/api/account', (route) => {
+		if (route.request().method() !== 'GET') return route.fallback();
+		return route.fulfill({ json: { email } });
+	});
 	await page.route('**/api/session', (route) => route.fulfill({ json: { user_id: accountId } }));
 	await page.route('**/api/sync/*/pull', (route) =>
 		route.fulfill({ json: { checkpoint: { epoch: accountId, sequence: '0' }, documents: [] } }),
@@ -114,6 +118,7 @@ test('sign-in reports a rejected attempt and lets the listener retry', async ({ 
 });
 
 test('reauthentication keeps the saved library link and supports provisioned email addresses', async ({ page }) => {
+	await mockSignedInLibrary(page);
 	await page.addInitScript((id) => localStorage.setItem('betterMusicUserId', id), accountId);
 	await mockAuth(page, 'signin', (route) => route.fulfill({ json: { status: 'WRONG_CREDENTIALS_ERROR' } }));
 

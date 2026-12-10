@@ -24,6 +24,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
 				) {
 					const count = Number(document.documentElement.dataset.queueAnimations ?? 0);
 					document.documentElement.dataset.queueAnimations = String(count + 1);
+					document.documentElement.dataset.queueAnimationLeft = String(this.getBoundingClientRect().left);
 				}
 				return animation;
 			};
@@ -40,14 +41,19 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
 		await expect(queue.getByRole('link', { name: 'View New Queue Album' })).toBeVisible();
 		const animations = () => page.locator('html').getAttribute('data-queue-animations');
 		if (reducedMotion === 'no-preference') await expect.poll(animations).toBe('1');
+		const queueLeft = (await bounds(queue)).x;
 
 		await page.getByRole('region', { name: 'Next up' }).getByRole('button', { name: 'Mark as listened' }).click();
 		const listen = page.getByRole('dialog', { name: 'Mark as listened' });
 		await listen.getByRole('button', { name: 'Save listen' }).click();
 		await expect(page.getByRole('status').filter({ hasText: 'Album marked as listened' })).toBeVisible();
-		await expect(queue.getByRole('listitem')).toHaveCount(0);
+		await expect(page.locator('ul[aria-label="Listening queue"] > li')).toHaveCount(0);
 		await expect(page.getByRole('heading', { name: 'Nothing in your queue' })).toBeVisible();
 		expect(await animations()).toBe(reducedMotion === 'reduce' ? null : '2');
+		if (reducedMotion === 'no-preference') {
+			const exitLeft = await page.locator('html').getAttribute('data-queue-animation-left');
+			expect(Number(exitLeft)).toBeCloseTo(queueLeft);
+		}
 	});
 }
 
