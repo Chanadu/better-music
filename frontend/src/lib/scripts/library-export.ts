@@ -4,7 +4,7 @@ import type { DatabaseData, EntityId } from './types';
 
 export const LIBRARY_EXPORT_FORMAT_VERSION = 3 as const;
 
-export type LibraryExportSource = Pick<DatabaseData, 'artists' | 'albums'>;
+type LibraryExportSource = Pick<DatabaseData, 'artists' | 'albums'>;
 
 export type ExportArtist = {
 	id: EntityId;
@@ -28,7 +28,7 @@ export type ExportAlbum = {
 	created_at: string;
 };
 
-export type LibraryExportV3 = {
+type LibraryExportV3 = {
 	format_version: typeof LIBRARY_EXPORT_FORMAT_VERSION;
 	application: 'better-music';
 	exported_at: string;
@@ -38,7 +38,7 @@ export type LibraryExportV3 = {
 	};
 };
 
-export function buildLibraryExport(source: LibraryExportSource, exportedAt = new Date()): LibraryExportV3 {
+function buildLibraryExport(source: LibraryExportSource, exportedAt: Date): LibraryExportV3 {
 	if (source.albums.some(({ rating }) => rating != null && (!isAlbumRating(rating) || rating > 5))) {
 		throw new Error('Some ratings are outside the five-star scale. Finish the ratings migration before exporting.');
 	}

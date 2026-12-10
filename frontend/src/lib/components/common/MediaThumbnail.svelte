@@ -3,21 +3,17 @@
 		imageUrl = '',
 		alt = '',
 		label = '',
-		fallbackText,
-		emptyFallback = '?',
 		variant = 'list',
 	}: {
 		imageUrl?: string;
 		alt?: string;
 		label?: string;
-		fallbackText?: string;
-		emptyFallback?: string;
 		variant?: 'card' | 'list' | 'result' | 'artist-preview' | 'album-preview' | 'artist-list';
 	} = $props();
 
 	let failed = $state(false);
 	let shownUrl = $derived(failed ? '' : imageUrl);
-	let fallback = $derived(fallbackText ?? label.trim().charAt(0).toUpperCase());
+	let fallback = $derived(label.trim().charAt(0).toUpperCase());
 
 	const classes = {
 		card: 'aspect-square w-full text-3xl',
@@ -51,7 +47,7 @@
 			aria-label={fallback ? alt : undefined}
 			aria-hidden={!fallback}
 		>
-			{fallback || emptyFallback}
+			{fallback || '?'}
 		</div>
 	{/if}
 </div>

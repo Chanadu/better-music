@@ -13,7 +13,6 @@
 		heading = 'h1',
 		headingId,
 		itemName,
-		collectionName,
 		columns,
 		actions,
 	}: {
@@ -24,12 +23,11 @@
 		heading?: 'h1' | 'h2';
 		headingId?: string;
 		itemName: string;
-		collectionName?: string;
 		columns: readonly SortColumn<T>[];
 		actions?: Snippet;
 	} = $props();
 
-	const collection = $derived(collectionName ?? title.toLowerCase());
+	const collection = $derived(title.toLowerCase());
 	const searchLabel = $derived(`Search ${collection}`);
 	const sortingLabel = $derived(`${itemName[0].toUpperCase()}${itemName.slice(1)} sorting`);
 
@@ -125,7 +123,6 @@
 			bind:open={sortOpen}
 			openLabel={`Sort ${collection}`}
 			closeLabel={`Close ${itemName} sorting`}
-			triggerSide="end"
 			class={['@min-[44rem]:hidden', sortOpen ? 'w-[calc(100%-3rem)]' : 'w-11'].join(' ')}
 		>
 			{#snippet trigger()}

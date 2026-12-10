@@ -15,7 +15,8 @@
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
 		"generate:api": "svelte-kit sync && (cd ../backend && go run ./cmd/openapi) > openapi.json && orval && prettier --write src/lib/scripts/generated",
-		"test:e2e": "playwright test"
+		"test:e2e": "playwright test",
+		"test:sync": "playwright test --config playwright.sync.config.ts"
 	},
 	"dependencies": {
 		"@dnd-kit/collision": "0.5.3",

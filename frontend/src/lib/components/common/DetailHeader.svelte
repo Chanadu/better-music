@@ -29,7 +29,6 @@
 		bind:open
 		openLabel={`${entity === 'album' ? 'Album' : 'Artist'} actions`}
 		closeLabel={`Close ${entity} actions`}
-		triggerSide="end"
 		class={`rounded-lg bg-(--bm-canvas)/80 lg:hidden ${open ? 'w-33' : 'w-11'}`}
 	>
 		{#snippet trigger()}

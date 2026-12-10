@@ -11,7 +11,7 @@ import {
 } from './generated/api';
 import { cacheLibraryArtwork } from './artwork-cache';
 import { albumDetailHref, artistDetailHref } from './navigation';
-import type { RxDatabase, RxCollection } from 'rxdb/plugins/core';
+import type { RxDatabase, RxCollection, RxConflictHandlerInput } from 'rxdb/plugins/core';
 import type { RxReplicationState } from 'rxdb/plugins/replication';
 import type {
 	Album,
@@ -32,8 +32,7 @@ type Doc = Artist | Album;
 
 type Kind = 'artists' | 'albums';
 
-
-export type SyncProblem = { id: string; kind: Kind; label: string; message: string; deleted: boolean; href: string };
+type SyncProblem = { id: string; kind: Kind; label: string; message: string; deleted: boolean; href: string };
 
 type Dirty = { id: string; kind: Kind; recordId: string; token: string };
 
@@ -50,7 +49,6 @@ type Context = {
 	db: RxDatabase<Collections>;
 	replications: RxReplicationState<any, LibraryCheckpoint>[];
 	subscriptions: { unsubscribe(): void }[];
-	active: number;
 	activeKinds: Set<Kind>;
 	lastError: string | null;
 	sessionRejected: boolean;
@@ -58,7 +56,7 @@ type Context = {
 	timer?: ReturnType<typeof setInterval>;
 };
 
-export type SyncStatus = {
+type SyncStatus = {
 	state: 'connecting' | 'synced' | 'pending' | 'offline' | 'error';
 	lastSyncedAt: number | null;
 	error?: string;
@@ -76,6 +74,15 @@ const isCurrent = (ctx: Context) =>
 	!ctx.closed && ctx.userId === getCurrentUserId() && ctx.generation === getSessionGeneration();
 const equal = (a: any, b: any) => JSON.stringify(sortObject(a)) === JSON.stringify(sortObject(b));
 
+const conflictHandler = {
+	isEqual: equal,
+	async resolve<T extends Doc>({ realMasterState, newDocumentState }: RxConflictHandlerInput<T>) {
+		return Date.parse(newDocumentState.edited_at) > Date.parse(realMasterState.edited_at) ?
+				newDocumentState
+			:	realMasterState;
+	},
+};
+
 function sortObject(value: any): any {
 	if (!value || typeof value !== 'object') return value;
 
@@ -91,7 +98,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const syncSignInMessage = 'Sign in to the same account to resume sync. Your changes remain saved locally.';
 export const parseEntityId = (value: string | null): EntityId | null => (value && uuid.test(value) ? value : null);
 export const markOffline = () => syncStatus.update((s) => ({ ...s, state: 'offline' }));
-export const markConnecting = () => syncStatus.update((s) => ({ ...s, state: 'connecting' }));
+const markConnecting = () => syncStatus.update((s) => ({ ...s, state: 'connecting' }));
 export const markSyncError = (error = 'Sign in to the same account or retry synchronization.') =>
 	syncStatus.update((s) => ({ ...s, state: 'error', error }));
 
@@ -127,7 +134,6 @@ async function publish(ctx: Context): Promise<DatabaseData | null> {
 	const data: DatabaseData = {
 		artists: artists.map((d) => d.toJSON() as Artist),
 		albums: albums.map((d) => d.toJSON() as Album),
-		loadedAt: Date.now(),
 	};
 
 	database.set(data);
@@ -137,11 +143,11 @@ async function publish(ctx: Context): Promise<DatabaseData | null> {
 		...s,
 		state:
 			!navigator.onLine ? 'offline'
-				: ctx.lastError ? 'error'
-					: ctx.active ? 'connecting'
-						: dirty.length ? 'pending'
-							: s.lastSyncedAt ? 'synced'
-								: 'connecting',
+			: ctx.lastError ? 'error'
+			: ctx.activeKinds.size ? 'connecting'
+			: dirty.length ? 'pending'
+			: s.lastSyncedAt ? 'synced'
+			: 'connecting',
 		error: ctx.lastError ?? undefined,
 	}));
 	return data;
@@ -272,23 +278,11 @@ async function openLibrary(): Promise<Context> {
 			await db.addCollections({
 				artists: {
 					schema: schema('artists'),
-					conflictHandler: {
-						isEqual: equal,
-						resolve: async ({ realMasterState, newDocumentState }) =>
-							Date.parse(newDocumentState.edited_at) > Date.parse(realMasterState.edited_at) ?
-								newDocumentState
-								: realMasterState,
-					},
+					conflictHandler,
 				},
 				albums: {
 					schema: schema('albums'),
-					conflictHandler: {
-						isEqual: equal,
-						resolve: async ({ realMasterState, newDocumentState }) =>
-							Date.parse(newDocumentState.edited_at) > Date.parse(realMasterState.edited_at) ?
-								newDocumentState
-								: realMasterState,
-					},
+					conflictHandler,
 				},
 				dirty: {
 					schema: {
@@ -322,7 +316,6 @@ async function openLibrary(): Promise<Context> {
 				db,
 				replications: [],
 				subscriptions: [],
-				active: 0,
 				activeKinds: new Set(),
 				lastError: null,
 				sessionRejected: false,
@@ -432,7 +425,6 @@ async function openLibrary(): Promise<Context> {
 
 						if (active) ctx.activeKinds.add(kind);
 						else ctx.activeKinds.delete(kind);
-						ctx.active = ctx.activeKinds.size;
 						void publish(ctx);
 					}),
 				);
@@ -509,7 +501,7 @@ export async function refreshDatabaseData(): Promise<void> {
 	if (!isCurrent(ctx)) throw new Error('Account changed');
 
 	await localLock(ctx, async () => {
-		if (ctx.active > 0) return;
+		if (ctx.activeKinds.size > 0) return;
 
 		for (const previous of before) {
 			const marker = await ctx.db.dirty.findOne(previous.id).exec();
@@ -550,7 +542,7 @@ export async function withAccountLibraryLock<T>(userId: string, action: (pending
 	if (userId !== getCurrentUserId()) throw new Error('Account changed');
 	const ctx = await openLibrary();
 	return localLock(ctx, async () => {
-		const pending = ctx.active > 0 || (await ctx.db.dirty.findOne().exec()) !== null;
+		const pending = ctx.activeKinds.size > 0 || (await ctx.db.dirty.findOne().exec()) !== null;
 		return action(pending);
 	});
 }

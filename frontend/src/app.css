@@ -157,7 +157,6 @@
 
 @utility more-page {
 	--more-accent: var(--color-accent);
-	--more-accent-text: var(--color-accent-content);
 	--more-button-bg: color-mix(in srgb, var(--more-muted) 15%, transparent);
 	--more-button-hover: color-mix(in srgb, var(--more-muted) 24%, transparent);
 	--more-muted: color-mix(in srgb, var(--color-base-content) 78%, var(--color-base-300));
@@ -169,7 +168,6 @@
 
 	html[data-theme='bettermusic'] & {
 		--more-accent: var(--bm-primary);
-		--more-accent-text: var(--bm-primary-text);
 		--more-button-bg: var(--bm-secondary);
 		--more-muted: var(--bm-text-muted);
 		--more-primary: var(--bm-accent);

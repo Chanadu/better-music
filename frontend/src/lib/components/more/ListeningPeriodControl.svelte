@@ -22,7 +22,6 @@
 		bind:open={expanded}
 		openLabel={`Choose listening period, ${periods[selected].label}`}
 		closeLabel="Close listening period"
-		triggerSide="end"
 		class={expanded ? 'w-full lg:hidden' : 'w-28 lg:hidden'}
 	>
 		{#snippet trigger()}

@@ -12,14 +12,13 @@
 
 	let {
 		artist,
-		dialog = $bindable(),
 		onsave,
 	}: {
 		artist: Artist;
-		dialog?: HTMLDialogElement;
 		onsave: (payload: UpdateArtistRequest) => Promise<unknown>;
 	} = $props();
 
+	let dialog = $state<HTMLDialogElement>();
 	let name = $state('');
 	let coverUrl = $state('');
 	let spotifyId = $state('');

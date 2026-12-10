@@ -25,7 +25,6 @@ export type RecordSyncStatus = 'pending' | 'syncing' | 'failed' | 'paused' | 'sy
 export type DatabaseData = {
 	artists: Artist[];
 	albums: Album[];
-	loadedAt: number;
 };
 
 export type SpotifyRow = {
