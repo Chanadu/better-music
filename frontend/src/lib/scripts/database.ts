@@ -10,6 +10,7 @@ import {
 	type PushLibraryErrorResponse,
 } from './generated/api';
 import { cacheLibraryArtwork } from './artwork-cache';
+import { albumDetailHref, artistDetailHref } from './navigation';
 import type { RxDatabase, RxCollection } from 'rxdb/plugins/core';
 import type { RxReplicationState } from 'rxdb/plugins/replication';
 import type {
@@ -113,15 +114,15 @@ async function localLock<T>(ctx: Context, fn: () => Promise<T>): Promise<T> {
 	});
 }
 
-async function publish(ctx: Context) {
-	if (!isCurrent(ctx)) return;
+async function publish(ctx: Context): Promise<DatabaseData | null> {
+	if (!isCurrent(ctx)) return null;
 
 	const [artists, albums, dirty] = await Promise.all([
 		ctx.db.artists.find().exec(),
 		ctx.db.albums.find().exec(),
 		ctx.db.dirty.find().exec(),
 	]);
-	if (!isCurrent(ctx)) return;
+	if (!isCurrent(ctx)) return null;
 
 	const data: DatabaseData = {
 		artists: artists.map((d) => d.toJSON() as Artist),
@@ -143,6 +144,7 @@ async function publish(ctx: Context) {
 								: 'connecting',
 		error: ctx.lastError ?? undefined,
 	}));
+	return data;
 }
 
 async function closeContext(ctx: Context) {
@@ -221,10 +223,7 @@ async function syncRequest<T>(ctx: Context, kind: Kind, request: (init: RequestI
 				label,
 				message: failure.error,
 				deleted: raw?._deleted ?? false,
-				href:
-					kind === 'artists' ?
-						`/artist?id=${failure.id}`
-						: `/album?id=${failure.id}&artist_id=${raw?.artist_id ?? ''}`,
+				href: kind === 'artists' ? artistDetailHref(failure.id) : albumDetailHref(failure.id, raw?.artist_id ?? ''),
 			});
 		}
 
@@ -471,15 +470,8 @@ export const getDatabaseData = async (): Promise<DatabaseData | null> => {
 	const check = sessionGuard();
 	try {
 		const ctx = await openLibrary();
-		await publish(ctx);
-		const [artists, albums] = await Promise.all([ctx.db.artists.find().exec(), ctx.db.albums.find().exec()]);
-		if (!isCurrent(ctx)) return null;
-
-		return {
-			artists: artists.map((d) => d.toJSON() as Artist),
-			albums: albums.map((d) => d.toJSON() as Album),
-			loadedAt: Date.now(),
-		};
+		const data = await publish(ctx);
+		return isCurrent(ctx) ? data : null;
 	} catch (error) {
 		try {
 			check();
@@ -497,10 +489,11 @@ export const retryLocalStorage = async () => {
 	storageProblem.set(null);
 };
 
-export async function refreshDatabaseData(): Promise<DatabaseData> {
+export async function refreshDatabaseData(): Promise<void> {
 	const ctx = await openLibrary();
 	if (ctx.sessionRejected) throw new Error(syncSignInMessage);
 	const before = await localLock(ctx, async () => (await ctx.db.dirty.find().exec()).map((d) => d.toJSON()));
+	if (!isCurrent(ctx)) throw new Error('Account changed');
 	ctx.lastError = null;
 	markConnecting();
 	ctx.replications.forEach((r) => r.reSync());
@@ -524,10 +517,11 @@ export async function refreshDatabaseData(): Promise<DatabaseData> {
 		}
 	});
 
+	if (!isCurrent(ctx)) throw new Error('Account changed');
 	ctx.lastError = null;
 	syncStatus.set({ state: 'synced', lastSyncedAt: Date.now() });
 	await publish(ctx);
-	return (await getDatabaseData())!;
+	if (!isCurrent(ctx)) throw new Error('Account changed');
 }
 
 export const refreshDatabaseSafely = async () => {
@@ -536,10 +530,13 @@ export const refreshDatabaseSafely = async () => {
 		return;
 	}
 
+	const owner = getCurrentUserId();
+	const generation = getSessionGeneration();
 	try {
 		await refreshDatabaseData();
 	} catch (error) {
-		markSyncError(error instanceof Error ? error.message : String(error));
+		if (owner === getCurrentUserId() && generation === getSessionGeneration())
+			markSyncError(error instanceof Error ? error.message : String(error));
 	}
 };
 

@@ -240,9 +240,9 @@ for (const width of [320, 1280]) {
 	});
 }
 
-test('mobile Spotify search displays 15 results in the dialog scroll', async ({ page }) => {
+test('mobile Spotify search scrolls 15 results and rejects an album already in the library', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 760 });
-	await mockLibrary(page, albums);
+	await mockLibrary(page, [{ ...albums[0], spotify_id: 'spotify-14' }, ...albums.slice(1)]);
 	const queries: (string | null)[] = [];
 	const names = Array.from({ length: 15 }, (_, index) => `Spotify album ${index + 1}`);
 	await page.route('**/api/spotify/search/albums?*', (route) => {
@@ -261,6 +261,8 @@ test('mobile Spotify search displays 15 results in the dialog scroll', async ({ 
 		});
 	});
 	await page.goto('/albums');
+	const history = page.getByRole('region', { name: 'Listening history' });
+	await expect(history.getByRole('link', { name: /First Album/ })).toBeVisible();
 	await page.getByRole('button', { name: 'Create album' }).click();
 	await page.getByRole('button', { name: 'Search Spotify' }).click();
 	const spotify = page.getByRole('dialog', { name: 'Search Spotify' });
@@ -286,5 +288,8 @@ test('mobile Spotify search displays 15 results in the dialog scroll', async ({ 
 	await last.getByText('Spotify album 15', { exact: true }).click();
 	await expect(spotify.getByRole('button', { name: 'Use this album' })).toBeInViewport();
 	await spotify.getByRole('button', { name: 'Use this album' }).click();
-	await expect(page.getByRole('textbox', { name: 'Album title' })).toHaveValue('Spotify album 15');
+	const add = page.getByRole('dialog', { name: 'Add album' });
+	await expect(add.getByRole('textbox', { name: 'Album title' })).toHaveValue('Spotify album 15');
+	await add.getByRole('button', { name: 'Add album' }).click();
+	await expect(add.getByRole('alert')).toHaveText('Album has already been added');
 });

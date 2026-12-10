@@ -12,7 +12,7 @@
 	import MediaThumbnail from '$lib/components/common/MediaThumbnail.svelte';
 	import RatingStars from '$lib/components/common/RatingStars.svelte';
 	import RecordSyncBadge from '$lib/components/common/RecordSyncBadge.svelte';
-	import { useReturnUrl, withReturnTo } from '$lib/scripts/navigation';
+	import { artistDetailHref, useReturnUrl, withReturnTo } from '$lib/scripts/navigation';
 	import { newlyAdded } from '$lib/scripts/newly-added';
 
 	let { artist, albumCount, averageRating }: ArtistListEntry = $props();
@@ -22,7 +22,7 @@
 </script>
 
 <a
-	href={withReturnTo(`/artist?id=${artist.id}`, returnUrl())}
+	href={withReturnTo(artistDetailHref(artist.id), returnUrl())}
 	class={[
 		artistRowLayout,
 		'library-nav-focus grid grid-cols-[auto_minmax(0,1fr)_auto] rounded-md px-1 py-2.5 hover:bg-(--bm-secondary)/60 @min-[21rem]:grid-cols-[auto_minmax(0,1fr)_auto_auto]',

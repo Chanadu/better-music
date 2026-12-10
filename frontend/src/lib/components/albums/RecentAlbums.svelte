@@ -4,7 +4,7 @@
 	import RatingStars from '$lib/components/common/RatingStars.svelte';
 	import RecordSyncBadge from '$lib/components/common/RecordSyncBadge.svelte';
 	import { database } from '$lib/scripts/database';
-	import { useReturnUrl, withReturnTo } from '$lib/scripts/navigation';
+	import { albumDetailHref, useReturnUrl, withReturnTo } from '$lib/scripts/navigation';
 
 	let { mode }: { mode: 'listened' | 'added' } = $props();
 	const returnUrl = useReturnUrl();
@@ -65,7 +65,7 @@
 					]}
 				>
 					<a
-						href={withReturnTo(`/album?id=${album.id}&artist_id=${album.artist_id}`, returnUrl())}
+						href={withReturnTo(albumDetailHref(album.id, album.artist_id), returnUrl())}
 						class={[
 							'hover:text-(--bm-accent)',
 							listened ? 'flex items-center gap-3 py-2' : 'block',

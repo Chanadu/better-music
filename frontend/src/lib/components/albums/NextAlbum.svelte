@@ -19,7 +19,7 @@
 		refreshDatabaseData,
 		parseEntityId,
 	} from '$lib/scripts/database';
-	import { useReturnUrl, withReturnTo } from '$lib/scripts/navigation';
+	import { albumDetailHref, useReturnUrl, withReturnTo } from '$lib/scripts/navigation';
 	import { getCurrentUserId } from '$lib/scripts/auth';
 	import type { EntityId } from '$lib/scripts/types';
 	import { persistentStorage } from '$lib/scripts/storage';
@@ -95,7 +95,7 @@
 		<div class="grid gap-3">
 			<div class="min-w-0" aria-live="polite" aria-atomic="true">
 				<a
-					href={withReturnTo(`/album?id=${album.id}&artist_id=${album.artist_id}`, returnUrl())}
+					href={withReturnTo(albumDetailHref(album.id, album.artist_id), returnUrl())}
 					aria-label={`View ${album.title}`}
 					class={[
 						'library-nav-focus group grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 rounded-lg lg:gap-6',

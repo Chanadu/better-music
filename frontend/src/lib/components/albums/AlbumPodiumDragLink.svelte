@@ -2,7 +2,7 @@
 	import { createDraggable } from '@dnd-kit/svelte';
 	import { untrack, type Snippet } from 'svelte';
 	import type { ClassValue } from 'svelte/elements';
-	import { useReturnUrl, withReturnTo } from '$lib/scripts/navigation';
+	import { albumDetailHref, useReturnUrl, withReturnTo } from '$lib/scripts/navigation';
 	import type { PodiumChange } from '$lib/scripts/album-podium.svelte';
 	import type { Album } from '$lib/scripts/types';
 
@@ -51,7 +51,7 @@
 </script>
 
 <a
-	href={withReturnTo(`/album?id=${album.id}&artist_id=${album.artist_id}`, returnUrl())}
+	href={withReturnTo(albumDetailHref(album.id, album.artist_id), returnUrl())}
 	draggable={false}
 	onkeydown={handleKey}
 	oncontextmenu={(event) => {

@@ -30,18 +30,13 @@ func (h *Handler) pullLibrary(ctx context.Context, userID string, kind models.Li
 	}
 
 	defer tx.Rollback()
-	epoch, err := models.LockSyncState(tx, userID)
+	epoch, published, err := models.LockSyncState(tx, userID)
 	if err != nil {
 		return nil, syncStorageError(ctx, userID, kind, "lock sync state", err)
 	}
 
 	if input.Checkpoint != nil && input.Checkpoint.Epoch != epoch {
 		return nil, huma.Error409Conflict("Sync history changed. Export pending edits before resetting this device.")
-	}
-
-	published, err := models.GetSyncSequence(tx, userID)
-	if err != nil {
-		return nil, syncStorageError(ctx, userID, kind, "read published sequence", err)
 	}
 
 	if seq > published {

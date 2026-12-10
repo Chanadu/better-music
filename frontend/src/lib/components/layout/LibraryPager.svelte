@@ -22,6 +22,12 @@
 
 	let index = $derived(tabIndex(page.url.pathname));
 	let selectedIndex = $state(untrack(() => Math.max(0, index)));
+	const selectedHref = $derived(destinations[selectedIndex]?.href);
+	const showAlbumCreate = $derived(
+		(selectedHref === '/albums' || selectedHref === '/listen') &&
+			(!$database ||
+				$database.albums.some(({ listened }) => (selectedHref === '/albums' ? listened : !listened))),
+	);
 	let api = $state<EmblaCarouselType>();
 	let gesture: 'idle' | 'dragging' | 'settling' = 'idle';
 	let navigation: { target: number } | undefined;
@@ -168,14 +174,14 @@
 	onemblaInit={initialize}
 >
 	<div class="flex h-full touch-pan-y touch-pinch-zoom will-change-transform">
-		{#each destinations as { href, label }, i (href)}
-			<LibraryTabContent {href} {label} {positions} active={i === selectedIndex} bind:query={queries[href]} />
+		{#each destinations as { href, label } (href)}
+			<LibraryTabContent {href} {label} {positions} active={href === selectedHref} bind:query={queries[href]} />
 		{/each}
 	</div>
 </div>
 
-{#if selectedIndex === 2}
+{#if selectedHref === '/artists'}
 	<CreateFab type="artist" />
-{:else if (selectedIndex === 3 && (!$database || $database.albums.some((album) => !album.listened))) || (selectedIndex === 1 && (!$database || $database.albums.some((album) => album.listened)))}
+{:else if showAlbumCreate}
 	<CreateFab type="album" />
 {/if}

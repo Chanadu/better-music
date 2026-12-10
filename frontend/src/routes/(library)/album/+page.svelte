@@ -11,7 +11,7 @@
 	import EditAlbumModal from '$lib/components/albums/EditAlbumModal.svelte';
 	import AlbumNotes from '$lib/components/albums/AlbumNotes.svelte';
 	import DeleteConfirmationDialog from '$lib/components/common/DeleteConfirmationDialog.svelte';
-	import { getReturnHref, withReturnTo } from '$lib/scripts/navigation';
+	import { artistDetailHref, getReturnHref, withReturnTo } from '$lib/scripts/navigation';
 	import { destinations } from '$lib/scripts/library-navigation';
 	import { database, albumsLibrary, parseEntityId } from '$lib/scripts/database';
 
@@ -101,7 +101,7 @@
 				<p class="mt-1 text-base font-semibold wrap-break-word sm:text-xl xl:text-2xl">
 					<a
 						class="text-(--bm-accent) hover:underline"
-						href={withReturnTo(`/artist?id=${artist.id}`, page.url)}>{artist.name}</a
+						href={withReturnTo(artistDetailHref(artist.id), page.url)}>{artist.name}</a
 					>
 					{#if album.year}
 						<span class="text-(--bm-text-muted)">

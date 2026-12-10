@@ -8,7 +8,7 @@
 	import { ChevronRight } from '@lucide/svelte';
 	import MediaThumbnail from '$lib/components/common/MediaThumbnail.svelte';
 	import RecordSyncBadge from '$lib/components/common/RecordSyncBadge.svelte';
-	import { useReturnUrl, withReturnTo } from '$lib/scripts/navigation';
+	import { albumDetailHref, useReturnUrl, withReturnTo } from '$lib/scripts/navigation';
 	import { newlyAdded } from '$lib/scripts/newly-added';
 	import type { PodiumAlbum } from '$lib/scripts/album-podium.svelte';
 
@@ -18,7 +18,7 @@
 </script>
 
 <a
-	href={withReturnTo(`/album?id=${album.id}&artist_id=${album.artist_id}`, returnUrl())}
+	href={withReturnTo(albumDetailHref(album.id, album.artist_id), returnUrl())}
 	aria-label={`View ${album.title}`}
 	class={[
 		queueRowLayout,

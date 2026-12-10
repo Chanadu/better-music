@@ -26,7 +26,7 @@ func (h *Handler) pushLibrary(ctx context.Context, userID string, kind models.Li
 	}
 
 	defer tx.Rollback()
-	epoch, storageErr := models.LockSyncState(tx, userID)
+	epoch, _, storageErr := models.LockSyncState(tx, userID)
 	if storageErr != nil {
 		return nil, syncStorageError(ctx, userID, kind, "lock sync state", storageErr)
 	}

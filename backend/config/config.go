@@ -27,7 +27,12 @@ type AuthConfig struct {
 }
 
 func loadAuthConfig() (AuthConfig, error) {
-	authConfig := AuthConfig{CoreURI: getEnvWithFallback("SUPERTOKENS_CONNECTION_URI"), APIKey: getEnvWithFallback("SUPERTOKENS_API_KEY"), APIDomain: getEnvWithFallback("AUTH_API_DOMAIN"), WebsiteDomain: getEnvWithFallback("AUTH_WEBSITE_DOMAIN")}
+	authConfig := AuthConfig{
+		CoreURI:       trimmedEnv("SUPERTOKENS_CONNECTION_URI"),
+		APIKey:        trimmedEnv("SUPERTOKENS_API_KEY"),
+		APIDomain:     trimmedEnv("AUTH_API_DOMAIN"),
+		WebsiteDomain: trimmedEnv("AUTH_WEBSITE_DOMAIN"),
+	}
 	for _, value := range []string{authConfig.CoreURI, authConfig.APIDomain, authConfig.WebsiteDomain} {
 		originURL, err := url.Parse(value)
 		if err != nil || (originURL.Scheme != "http" && originURL.Scheme != "https") || originURL.Host == "" || originURL.User != nil || originURL.RawQuery != "" || originURL.Fragment != "" || (originURL.Path != "" && originURL.Path != "/") {
@@ -61,15 +66,8 @@ type SpotifyConfig struct {
 	ClientSecret string
 }
 
-func getEnvWithFallback(keys ...string) string {
-	for _, key := range keys {
-		value := strings.TrimSpace(os.Getenv(key))
-		if value != "" {
-			return value
-		}
-	}
-
-	return ""
+func trimmedEnv(key string) string {
+	return strings.TrimSpace(os.Getenv(key))
 }
 
 func LoadConfig() (Config, error) {
@@ -95,8 +93,8 @@ func LoadConfig() (Config, error) {
 		logFilePath = os.Getenv("LOG_DIR") + "/" + time.Now().Format("2006-01-02_15:04:05")
 	}
 
-	spotifyClientID := getEnvWithFallback("SPOTIFY_CLIENT_ID")
-	spotifyClientSecret := getEnvWithFallback("SPOTIFY_CLIENT_SECRET")
+	spotifyClientID := trimmedEnv("SPOTIFY_CLIENT_ID")
+	spotifyClientSecret := trimmedEnv("SPOTIFY_CLIENT_SECRET")
 
 	config := Config{
 		Auth: auth,

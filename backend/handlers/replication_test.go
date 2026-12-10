@@ -275,7 +275,7 @@ func TestReplicationCommitOrderAndConcurrentWrites(test *testing.T) {
 	}
 
 	defer tx.Rollback()
-	if _, err = models.LockSyncState(tx, account.UserID); err != nil {
+	if _, _, err = models.LockSyncState(tx, account.UserID); err != nil {
 		test.Fatal(err)
 	}
 

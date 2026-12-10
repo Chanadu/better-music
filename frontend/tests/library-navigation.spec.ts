@@ -36,6 +36,9 @@ test.describe('on a touchscreen', () => {
 
 	test('a quick horizontal swipe from a row or cover switches tabs', async ({ page, context }) => {
 		const { row, first } = await openAlbums(page);
+		const createAlbum = page.getByRole('button', { name: 'Create album', exact: true });
+		const createArtist = page.getByRole('button', { name: 'Create artist', exact: true });
+		await expect(createAlbum).toBeVisible();
 		const client = await context.newCDPSession(page);
 		for (const source of [row, first.getByRole('link')]) {
 			const box = await bounds(source);
@@ -50,8 +53,11 @@ test.describe('on a touchscreen', () => {
 			}
 			await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 			await expect(page).toHaveURL(/\/artists$/);
+			await expect(createArtist).toBeVisible();
+			await expect(createAlbum).toHaveCount(0);
 			await page.goBack();
 			await expect(page).toHaveURL(/\/albums$/);
+			await expect(createAlbum).toBeVisible();
 			await expect(row).toBeVisible();
 		}
 	});
@@ -99,6 +105,7 @@ test.describe('on a touchscreen', () => {
 		expect(visibleRow).toBeGreaterThan(-1);
 		await rows.nth(visibleRow).tap();
 		await expect(page).toHaveURL(/\/album\?/);
+		expect(new URL(page.url()).searchParams.get('from')).toBe('/listen');
 		await page.goBack();
 		await expect(page).toHaveURL(/\/listen$/);
 		await expect(search).toHaveValue('Queued Record');

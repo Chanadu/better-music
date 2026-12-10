@@ -9,7 +9,7 @@
 	import MediaThumbnail from '$lib/components/common/MediaThumbnail.svelte';
 	import RatingStars from '$lib/components/common/RatingStars.svelte';
 	import RecordSyncBadge from '$lib/components/common/RecordSyncBadge.svelte';
-	import { useReturnUrl, withReturnTo } from '$lib/scripts/navigation';
+	import { albumDetailHref, useReturnUrl, withReturnTo } from '$lib/scripts/navigation';
 	import { newlyAdded } from '$lib/scripts/newly-added';
 	import type { Album } from '$lib/scripts/types';
 
@@ -29,7 +29,7 @@
 
 <li>
 	<a
-		href={withReturnTo(`/album?id=${album.id}&artist_id=${album.artist_id}`, returnUrl())}
+		href={withReturnTo(albumDetailHref(album.id, album.artist_id), returnUrl())}
 		aria-label={`View ${album.title}${typeof rating === 'number' ? `, rated ${rating} out of ${rating > 5 ? 10 : 5}` : ''}`}
 		class={[
 			discographyRowLayout,

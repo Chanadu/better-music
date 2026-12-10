@@ -12,7 +12,7 @@
 	import { spotifyApi } from '$lib/scripts/api';
 	import { albumsLibrary, artistsLibrary, database, getDatabaseData, parseEntityId } from '$lib/scripts/database';
 	import { markAlbumAsNew, markArtistAsNew } from '$lib/scripts/newly-added';
-	import type { Album, Artist, EntityId, SpotifyArtistCredit, SpotifyRow as Row } from '$lib/scripts/types';
+	import type { EntityId, SpotifyArtistCredit, SpotifyRow as Row } from '$lib/scripts/types';
 
 	let {
 		dialog = $bindable(),
@@ -22,8 +22,7 @@
 		initialArtistId?: EntityId;
 	} = $props();
 
-	let searching = $state(false);
-	let addingArtist = $state(false);
+	let view = $state<'album' | 'spotify' | 'artist'>('album');
 	let artistName = $state('');
 	let linked = $state<Row>();
 	let linkedCredit = $state<SpotifyArtistCredit>();
@@ -32,8 +31,6 @@
 	let selectedSpotifyArtistId = $state('');
 	let error = $state('');
 	let saving = $state(false);
-	let artists = $state<Artist[]>([]);
-	let albums = $state<Album[]>([]);
 	let artistId = $state('');
 	let year = $state('');
 	let comment = $state('');
@@ -44,31 +41,42 @@
 	let yearValid = $state(true);
 
 	$effect(() => {
-		if (online.current === false) searching = false;
+		if (online.current === false && view === 'spotify') view = 'album';
 	});
 
-	let canSave = $derived(!saving && isLibraryName(name) && Boolean(linkedCredit || artistId) && yearValid);
+	const artists = $derived($database?.artists ?? []);
+	const canSaveAlbum = $derived(!saving && isLibraryName(name) && Boolean(linkedCredit || artistId) && yearValid);
+	const activeView = $derived.by(() => {
+		switch (view) {
+			case 'spotify':
+				return {
+					title: 'Search Spotify',
+					saveLabel: 'Use this album',
+					canSave: Boolean(selected && selectedSpotifyArtistId),
+					onsave: useSpotifySelection,
+				};
+			case 'artist':
+				return {
+					title: 'Create artist',
+					saveLabel: 'Create artist',
+					canSave: !saving && isLibraryName(artistName),
+					onsave: addArtist,
+				};
+			case 'album':
+				return { title: 'Add album', saveLabel: 'Add album', canSave: canSaveAlbum, onsave: save };
+		}
+	});
 
 	$effect(() => {
 		if (initialArtistId && !artistId) artistId = initialArtistId.toString();
 	});
 
 	$effect(() => {
-		if ($database) {
-			artists = $database.artists;
-			albums = $database.albums;
-		} else void loadDatabaseData();
+		if (!$database)
+			void getDatabaseData().catch((value) => {
+				error = formatError(value, 'Failed to load library');
+			});
 	});
-
-	async function loadDatabaseData() {
-		try {
-			const data = (await getDatabaseData()) ?? { artists: [], albums: [], loadedAt: 0 };
-			artists = data.artists;
-			albums = data.albums;
-		} catch (e) {
-			error = formatError(e, 'Failed to load library');
-		}
-	}
 
 	function formatError(value: unknown, fallback: string) {
 		const text = value instanceof Error ? value.message : fallback;
@@ -76,8 +84,7 @@
 	}
 
 	function reset() {
-		searching = false;
-		addingArtist = false;
+		view = 'album';
 		artistName = '';
 		linked = undefined;
 		linkedCredit = undefined;
@@ -91,6 +98,21 @@
 		listened = false;
 		listenedAt = '';
 		rating = null;
+	}
+
+	function backToAlbum() {
+		view = 'album';
+		error = '';
+	}
+
+	function useSpotifySelection() {
+		const credit = selected?.artists?.find((artist) => artist.id === selectedSpotifyArtistId);
+		if (!selected || !credit) return;
+		linked = selected;
+		linkedCredit = credit;
+		name = selected.name;
+		year = selected.releaseYear ?? '';
+		view = 'album';
 	}
 
 	async function findOrCreateArtist(credit: SpotifyArtistCredit) {
@@ -114,7 +136,6 @@
 			cover_url,
 		});
 		markArtistAsNew(created.id);
-		artists = [...artists, created];
 		return created;
 	}
 
@@ -126,12 +147,9 @@
 			const name = artistName.trim();
 			const existing = artists.find((artist) => artist.name.toLowerCase() === name.toLowerCase());
 			const artist = existing ?? (await artistsLibrary.create({ name }));
-			if (!existing) {
-				markArtistAsNew(artist.id);
-				if (!artists.some(({ id }) => id === artist.id)) artists = [...artists, artist];
-			}
+			if (!existing) markArtistAsNew(artist.id);
 			artistId = artist.id;
-			addingArtist = false;
+			view = 'album';
 		} catch (value) {
 			error = formatError(value, 'Failed to save artist');
 		} finally {
@@ -140,15 +158,15 @@
 	}
 
 	async function save() {
-		if (!canSave) return;
+		if (!canSaveAlbum) return;
 
 		saving = true;
 		error = '';
 
 		try {
 			if (linked) {
-				albums = (await getDatabaseData())?.albums ?? [];
-				if (albums.some((album) => album.spotify_id === linked?.id)) {
+				const library = await getDatabaseData();
+				if (library?.albums.some((album) => album.spotify_id === linked?.id)) {
 					throw new Error('Album has already been added');
 				}
 			}
@@ -181,47 +199,21 @@
 
 <FormModalShell
 	bind:dialog
-	title={searching ? 'Search Spotify'
-	: addingArtist ? 'Create artist'
-	: 'Add album'}
-	saveLabel={searching ? 'Use this album'
-	: addingArtist ? 'Create artist'
-	: 'Add album'}
+	{...activeView}
 	layout="workflow"
-	error={searching ? '' : error}
+	error={view === 'spotify' ? '' : error}
 	{saving}
-	canSave={searching ? Boolean(selected && selectedSpotifyArtistId)
-	: addingArtist ? !saving && isLibraryName(artistName)
-	: canSave}
-	onback={searching || addingArtist ?
-		() => {
-			searching = false;
-			addingArtist = false;
-			error = '';
-		}
-	:	undefined}
-	onsave={searching ?
-		() => {
-			const credit = selected?.artists?.find((artist) => artist.id === selectedSpotifyArtistId);
-			if (!selected || !credit) return;
-			linked = selected;
-			linkedCredit = credit;
-			name = selected.name;
-			year = selected.releaseYear ?? '';
-			searching = false;
-		}
-	: addingArtist ? addArtist
-	: save}
+	onback={view === 'album' ? undefined : backToAlbum}
 	onclose={reset}
 >
-	{#if searching}
+	{#if view === 'spotify'}
 		<SpotifySearch
 			type="album"
 			bind:selected
 			bind:selectedArtistId={selectedSpotifyArtistId}
-			onmanual={() => (searching = false)}
+			onmanual={() => (view = 'album')}
 		/>
-	{:else if addingArtist}
+	{:else if view === 'artist'}
 		<ManualArtistForm bind:name={artistName} />
 	{:else}
 		<div class="grid gap-3.5">
@@ -237,7 +229,7 @@
 				onsearch={() => {
 					selected = linked;
 					selectedSpotifyArtistId = linkedCredit?.id ?? '';
-					searching = true;
+					view = 'spotify';
 				}}
 			/>
 			<ManualAlbumForm
@@ -250,7 +242,7 @@
 				onaddartist={() => {
 					artistName = '';
 					error = '';
-					addingArtist = true;
+					view = 'artist';
 				}}
 			/>
 			<ListeningNotesField bind:value={comment} />

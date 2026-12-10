@@ -89,6 +89,28 @@ test.describe('on a touchscreen', () => {
 	});
 });
 
+test('manual sync stops if the session changes after it checks pending edits', async ({ page }) => {
+	await mockLibrary(page, albums);
+	await page.goto('/more');
+
+	const sync = page.getByRole('region', { name: 'Library sync' });
+	await expect(sync.getByRole('status')).toHaveText('Library is up to date');
+	await page.evaluate(() => {
+		const locks = navigator.locks;
+		const request = locks.request;
+		locks.request = (async (name: string, ...args: unknown[]) => {
+			const result = await Reflect.apply(request, locks, [name, ...args]);
+			// Pending checks return data. The cleanup lock completes without a value.
+			if (name.startsWith('better-music-local-library:') && result === undefined)
+				localStorage.removeItem('betterMusicUserId');
+			return result;
+		}) as typeof locks.request;
+	});
+
+	await sync.getByRole('button', { name: 'Sync now' }).click();
+	await expect(page.getByRole('alert').filter({ hasText: 'Account changed' })).toBeVisible();
+});
+
 test('closing the mobile export sheet keeps More open and allows another export', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.addInitScript(() => {
