@@ -286,8 +286,7 @@ test('clearing a search with no matches restores the list without changing the p
 	await search.fill('zzzzzzzz');
 	await expect(page.getByRole('heading', { name: 'No albums found' })).toBeVisible();
 	await expect(history).toHaveCount(0);
-	await expect(first.getByRole('link', { name: /First Album/ })).toBeVisible();
-	await expect(podium.getByRole('link')).toHaveCount(3);
+	await expect(podium).toHaveCount(0);
 
 	await page.getByRole('button', { name: 'Clear search' }).click();
 	await expect(search).toHaveValue('');
@@ -398,6 +397,7 @@ test('a filtered result can replace a podium album and clearing search restores 
 
 	await search.fill('Forth Albm');
 	await expect(rows).toHaveCount(1);
+	expect((await bounds(history)).y).toBeLessThan((await bounds(first)).y);
 	await expect(first.getByRole('link', { name: /First Album/ })).toBeVisible();
 	await rows.first().press('1');
 	await expect(first.getByRole('link', { name: /Fourth Album/ })).toBeVisible();

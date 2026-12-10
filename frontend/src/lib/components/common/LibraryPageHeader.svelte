@@ -126,6 +126,7 @@
 			bind:open={sortOpen}
 			openLabel={`Sort ${collection}`}
 			closeLabel={`Close ${itemName} sorting`}
+			triggerSide="end"
 			class={['@min-[44rem]:hidden', sortOpen ? 'w-[calc(100%-3rem)]' : 'w-11'].join(' ')}
 		>
 			{#snippet trigger()}

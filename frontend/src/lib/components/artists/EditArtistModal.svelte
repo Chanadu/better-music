@@ -140,7 +140,7 @@
 					<FormRecordPreview title={name} {coverUrl} />
 				</div>
 			{/if}
-			<SpotifySearch type="artist" bind:selected />
+			<SpotifySearch type="artist" bind:selected onmanual={() => (searching = false)} />
 		{:else}
 			{#if spotifyId && coverUrl}
 				<div class="flex items-end gap-3">

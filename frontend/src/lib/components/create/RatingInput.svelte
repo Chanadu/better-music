@@ -1,9 +1,14 @@
 <script lang="ts">
 	import { Star } from '@lucide/svelte';
 
-	let { value = $bindable(5) }: { value?: number } = $props();
+	let { value = $bindable(null) }: { value?: number | null } = $props();
 	const id = $props.id();
 	const ratings = [1, 2, 3, 4, 5];
+
+	function clearRating(input: HTMLInputElement) {
+		input.checked = false;
+		value = null;
+	}
 </script>
 
 <fieldset class="@container min-w-0">
@@ -21,24 +26,37 @@
 						class="peer sr-only"
 						checked={value === rating}
 						aria-label={`${rating} ${rating === 1 ? 'star' : 'stars'}`}
-						onchange={() => (value = rating)}
+						onclick={(event) => {
+							if (value === rating) clearRating(event.currentTarget);
+						}}
+						onkeydown={(event) => {
+							if (event.key === ' ' && (event.repeat || value === rating)) {
+								event.preventDefault();
+								if (!event.repeat) clearRating(event.currentTarget);
+							}
+						}}
+						onchange={(event) => {
+							if (event.currentTarget.checked) value = rating;
+						}}
 					/>
 					<span
 						class={[
 							'library-nav-focus grid min-h-11 w-full place-items-center rounded-lg peer-focus-visible:outline-2 peer-focus-visible:-outline-offset-2 peer-focus-visible:outline-(--bm-accent) hover:bg-(--bm-primary)/10',
-							rating <= value && value <= 5 ? 'text-(--bm-rating-filled)' : 'text-(--bm-text-muted)',
+							value !== null && rating <= value && value <= 5 ?
+								'text-(--bm-rating-filled)'
+							:	'text-(--bm-text-muted)',
 						]}
 					>
 						<Star
 							size={25}
-							fill={rating <= value && value <= 5 ? 'currentColor' : 'none'}
+							fill={value !== null && rating <= value && value <= 5 ? 'currentColor' : 'none'}
 							aria-hidden="true"
 						/>
 					</span>
 				</label>
 			{/each}
 		</div>
-		{#if value > 5}<span class="ps-1 pb-2 text-xs text-(--bm-text-muted) @min-[16rem]:col-span-2"
+		{#if value !== null && value > 5}<span class="ps-1 pb-2 text-xs text-(--bm-text-muted) @min-[16rem]:col-span-2"
 				>Previous rating {value}/10</span
 			>{/if}
 	</div>

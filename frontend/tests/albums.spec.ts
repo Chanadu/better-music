@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { albums, artist, mockLibrary, openAlbums } from './support/library';
+import { albums, artist, bounds, mockLibrary, openAlbums } from './support/library';
 
 test('album detail shows loading, inline storage retry, and a missing album', async ({ page }) => {
 	await mockLibrary(page, []);
@@ -94,6 +94,8 @@ test('mobile sorting uses the header and desktop sorting uses the column headers
 	await sort.click();
 	const group = page.getByRole('group', { name: 'Album sorting' });
 	await expect(group.locator('../..')).toHaveCSS('transition-property', 'width');
+	const close = page.getByRole('button', { name: 'Close album sorting' });
+	await expect.poll(async () => (await bounds(close)).x).toBeGreaterThan((await bounds(group)).x);
 	await expect(search).toBeVisible();
 	const rating = group.getByRole('button', { name: /^Sort by Rating/ });
 	await rating.click();
@@ -241,9 +243,13 @@ for (const width of [320, 1280]) {
 test('mobile Spotify search displays 15 results in the dialog scroll', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 760 });
 	await mockLibrary(page, albums);
+	const queries: (string | null)[] = [];
 	const names = Array.from({ length: 15 }, (_, index) => `Spotify album ${index + 1}`);
 	await page.route('**/api/spotify/search/albums?*', (route) => {
-		const count = Number(new URL(route.request().url()).searchParams.get('limit'));
+		const params = new URL(route.request().url()).searchParams;
+		queries.push(params.get('q'));
+		if (queries.length === 1) return route.fulfill({ status: 503, json: { detail: 'Unavailable' } });
+		const count = Number(params.get('limit'));
 		return route.fulfill({
 			json: names.slice(0, count).map((name, index) => ({
 				id: `spotify-${index}`,
@@ -259,7 +265,11 @@ test('mobile Spotify search displays 15 results in the dialog scroll', async ({ 
 	await page.getByRole('button', { name: 'Search Spotify' }).click();
 	const spotify = page.getByRole('dialog', { name: 'Search Spotify' });
 	await spotify.getByRole('searchbox').fill('Spotify album');
+	await expect(spotify.getByRole('status')).toContainText('Spotify search failed');
+	await expect(spotify.getByRole('button', { name: 'Enter manually' })).toBeVisible();
+	await spotify.getByRole('button', { name: 'Retry search' }).click();
 	await expect(spotify.getByRole('radio')).toHaveCount(names.length);
+	expect(queries).toEqual(['Spotify album', 'Spotify album']);
 	const results = spotify.getByRole('list');
 	await expect(results).toHaveCSS('overflow-y', 'visible');
 	const action = spotify.getByRole('button', { name: 'Use this album' });

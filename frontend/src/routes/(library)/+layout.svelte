@@ -25,4 +25,8 @@
 	{:else}
 		<LibraryShell {children} storageError={$storageProblem} onStorageRetry={retryLocalStorage} />
 	{/if}
+{:else}
+	<main class="grid min-h-dvh place-items-center px-6 text-(--bm-text)">
+		<p role="status" class="text-sm text-(--bm-text-muted)">Opening Better Music…</p>
+	</main>
 {/if}

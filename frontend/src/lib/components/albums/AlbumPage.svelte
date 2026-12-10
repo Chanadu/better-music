@@ -97,6 +97,7 @@
 				<Headphones size={48} class="text-(--bm-accent)" aria-hidden="true" />
 				<h2 class="text-xl font-semibold">Nothing in your queue</h2>
 				<p class="text-sm text-(--bm-text-muted)">Add an album to listen to later.</p>
+				<div class="@min-[44rem]:hidden"><CreateFab type="album" inline /></div>
 			{/if}
 		</div>
 	{/if}
@@ -123,7 +124,8 @@
 			<AlbumHistory
 				{items}
 				{allItems}
-				showPodium={rating === null}
+				showPodium={rating === null && (!search || items.length > 0)}
+				resultsFirst={Boolean(search)}
 				bind:sort={sorting.sort}
 				bind:reversed={sorting.reversed}
 			/>

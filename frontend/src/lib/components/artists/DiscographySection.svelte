@@ -101,5 +101,12 @@
 		<p class="py-5 text-sm text-(--bm-text-muted)" role="status">
 			{albums.length ? 'No albums match your search.' : 'No albums yet.'}
 		</p>
+		{#if albums.length && query.trim()}
+			<button
+				type="button"
+				class="library-nav-focus min-h-11 w-fit cursor-pointer rounded-md px-2 text-sm font-semibold text-(--bm-primary) hover:underline"
+				onclick={() => (query = '')}>Clear search</button
+			>
+		{/if}
 	{/if}
 </section>

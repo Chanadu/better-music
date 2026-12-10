@@ -22,12 +22,14 @@
 		items,
 		allItems,
 		showPodium = true,
+		resultsFirst = false,
 		sort = $bindable(),
 		reversed = $bindable(),
 	}: {
 		items: PodiumAlbum[];
 		allItems: PodiumAlbum[];
 		showPodium?: boolean;
+		resultsFirst?: boolean;
 		sort: AlbumSort;
 		reversed: boolean;
 	} = $props();
@@ -87,7 +89,7 @@
 	let previewOffset = $state({ x: 0, y: 0 });
 	let hasPodium = $derived(showPodium && (allItems.length > 0 || placement.custom || placement.loadError));
 	let podiumError = $derived(placement.saveError || (placement.loadError ? 'Could not load your podium.' : ''));
-	let overlap = $derived(hasPodium && items.length > 0 && !podiumError);
+	let overlap = $derived(hasPodium && !resultsFirst && items.length > 0 && !podiumError);
 	let podium = $state<HTMLElement>();
 	let scrollProgress = $state(0);
 	const podiumFade = $derived(dragSource ? 0 : scrollProgress);
@@ -194,7 +196,7 @@
 		style:--album-podium-reduced-opacity={podiumFade === 1 ? 0 : 1}
 		style:--album-podium-overlap={overlap ? '6rem' : '0px'}
 	>
-		{#if hasPodium}
+		{#snippet podiumContent()}
 			<AlbumPodium
 				slots={placement.slots}
 				dragging={dragSource !== null}
@@ -219,12 +221,14 @@
 					</button>
 				</div>
 			{/if}
-		{/if}
+		{/snippet}
+
+		{#if hasPodium && !resultsFirst}{@render podiumContent()}{/if}
 
 		{#if items.length}
 			<AlbumHistoryDropZone
 				active={dragSource === 'podium' && !placement.disabled}
-				separated={hasPodium && !podiumError}
+				separated={hasPodium && !podiumError && !resultsFirst}
 			>
 				<LibrarySortRow
 					columns={historyColumns}
@@ -251,5 +255,6 @@
 				</VirtualLibraryList>
 			</AlbumHistoryDropZone>
 		{/if}
+		{#if hasPodium && resultsFirst}<div class="mt-6">{@render podiumContent()}</div>{/if}
 	</div>
 </DragDropProvider>

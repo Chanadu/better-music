@@ -180,7 +180,7 @@ for (const mobile of [false, true]) {
 		if (mobile) await page.getByRole('button', { name: 'Choose listening period, All time' }).click();
 		await page.getByRole('button', { name: 'This month', exact: true }).click();
 		if (mobile) await page.getByRole('button', { name: 'Close listening period' }).click();
-		const bar = page.getByRole('link', { name: '5 stars, 1 album', exact: true });
+		const bar = page.getByRole('link', { name: 'View 1 album rated 5 stars', exact: true });
 		await bar.focus();
 		await bar.press('Enter');
 
@@ -196,7 +196,7 @@ for (const mobile of [false, true]) {
 		await expect(matching).toHaveAttribute('href', /from=%2Falbums%3Frating%3D5%26period%3Dmonth/);
 
 		await page.goBack();
-		const zeroBar = page.getByRole('link', { name: '1 star, 0 albums', exact: true });
+		const zeroBar = page.getByRole('link', { name: 'View 0 albums rated 1 star', exact: true });
 		await expect(zeroBar).toHaveAttribute('href', '/albums?rating=1&period=month');
 		await zeroBar.click();
 		await expect(page.getByText('No albums match these filters')).toBeVisible();

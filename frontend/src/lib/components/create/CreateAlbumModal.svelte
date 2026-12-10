@@ -3,6 +3,7 @@
 	import { online } from 'svelte/reactivity/window';
 	import ListenedFields from './ListenedFields.svelte';
 	import ManualAlbumForm from './ManualAlbumForm.svelte';
+	import ManualArtistForm from './ManualArtistForm.svelte';
 	import ListeningNotesField from './ListeningNotesField.svelte';
 	import FormModalShell from './FormModalShell.svelte';
 	import SpotifySearch from './SpotifySearch.svelte';
@@ -24,6 +25,8 @@
 	} = $props();
 
 	let searching = $state(false);
+	let addingArtist = $state(false);
+	let artistName = $state('');
 	let linked = $state<Row>();
 	let linkedCredit = $state<SpotifyArtistCredit>();
 	let name = $state('');
@@ -38,7 +41,7 @@
 	let comment = $state('');
 	let listened = $state(false);
 	let listenedAt = $state('');
-	let rating = $state(5);
+	let rating = $state<number | null>(null);
 
 	let yearValid = $state(true);
 
@@ -76,6 +79,8 @@
 
 	function reset() {
 		searching = false;
+		addingArtist = false;
+		artistName = '';
 		linked = undefined;
 		linkedCredit = undefined;
 		name = '';
@@ -87,7 +92,7 @@
 		comment = '';
 		listened = false;
 		listenedAt = '';
-		rating = 5;
+		rating = null;
 	}
 
 	async function findOrCreateArtist(credit: SpotifyArtistCredit) {
@@ -115,6 +120,27 @@
 		return created;
 	}
 
+	async function addArtist() {
+		if (saving || !isLibraryName(artistName)) return;
+		saving = true;
+		error = '';
+		try {
+			const name = artistName.trim();
+			const existing = artists.find((artist) => artist.name.toLowerCase() === name.toLowerCase());
+			const artist = existing ?? (await artistsLibrary.create({ name }));
+			if (!existing) {
+				markArtistAsNew(artist.id);
+				if (!artists.some(({ id }) => id === artist.id)) artists = [...artists, artist];
+			}
+			artistId = artist.id;
+			addingArtist = false;
+		} catch (value) {
+			error = formatError(value, 'Failed to save artist');
+		} finally {
+			saving = false;
+		}
+	}
+
 	async function save() {
 		if (!canSave) return;
 
@@ -139,7 +165,7 @@
 				cover_url: linked?.imageUrl,
 				year: year ? Number(year) : undefined,
 				listened,
-				rating: listened ? rating : undefined,
+				rating: listened ? (rating ?? undefined) : undefined,
 				comment: comment.trim() || undefined,
 				listened_at: listened ? listenedAt || undefined : undefined,
 			});
@@ -157,13 +183,25 @@
 
 <FormModalShell
 	bind:dialog
-	title={searching ? 'Search Spotify' : 'Add album'}
-	saveLabel={searching ? 'Use this album' : 'Add album'}
+	title={searching ? 'Search Spotify'
+	: addingArtist ? 'Create artist'
+	: 'Add album'}
+	saveLabel={searching ? 'Use this album'
+	: addingArtist ? 'Create artist'
+	: 'Add album'}
 	layout="workflow"
 	error={searching ? '' : error}
 	{saving}
-	canSave={searching ? Boolean(selected && selectedSpotifyArtistId) : canSave}
-	onback={searching ? () => (searching = false) : undefined}
+	canSave={searching ? Boolean(selected && selectedSpotifyArtistId)
+	: addingArtist ? !saving && isLibraryName(artistName)
+	: canSave}
+	onback={searching || addingArtist ?
+		() => {
+			searching = false;
+			addingArtist = false;
+			error = '';
+		}
+	:	undefined}
 	onsave={searching ?
 		() => {
 			const credit = selected?.artists?.find((artist) => artist.id === selectedSpotifyArtistId);
@@ -174,14 +212,22 @@
 			year = selected.releaseYear ?? '';
 			searching = false;
 		}
-	:	save}
+	: addingArtist ? addArtist
+	: save}
 	onclose={() => {
 		reset();
 		onclose?.();
 	}}
 >
 	{#if searching}
-		<SpotifySearch type="album" bind:selected bind:selectedArtistId={selectedSpotifyArtistId} />
+		<SpotifySearch
+			type="album"
+			bind:selected
+			bind:selectedArtistId={selectedSpotifyArtistId}
+			onmanual={() => (searching = false)}
+		/>
+	{:else if addingArtist}
+		<ManualArtistForm bind:name={artistName} />
 	{:else}
 		<div class="grid gap-3.5">
 			{#if linked}
@@ -206,6 +252,11 @@
 				bind:year
 				bind:yearValid
 				lockedArtist={linkedCredit?.name}
+				onaddartist={() => {
+					artistName = '';
+					error = '';
+					addingArtist = true;
+				}}
 			/>
 			<ListeningNotesField bind:value={comment} />
 			<ListenedFields bind:listened bind:listenedAt bind:rating />

@@ -10,6 +10,7 @@
 		year = $bindable(''),
 		yearValid = $bindable(true),
 		lockedArtist,
+		onaddartist,
 	}: {
 		artists: Artist[];
 		artistId?: string;
@@ -17,6 +18,7 @@
 		year?: string;
 		yearValid?: boolean;
 		lockedArtist?: string;
+		onaddartist?: () => void;
 	} = $props();
 </script>
 
@@ -35,6 +37,13 @@
 				{/each}
 			</select>
 		</FloatingField>
+		{#if onaddartist}
+			<button
+				type="button"
+				class="library-nav-focus -mt-2 min-h-11 w-fit cursor-pointer rounded-md px-2 text-sm font-semibold text-(--bm-primary) hover:underline"
+				onclick={onaddartist}>Create artist</button
+			>
+		{/if}
 	{/if}
 
 	<div class="grid items-start gap-3.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

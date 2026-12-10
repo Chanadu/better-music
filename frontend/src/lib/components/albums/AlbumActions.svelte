@@ -31,39 +31,36 @@
 	} satisfies ComponentProps<typeof Button>;
 </script>
 
-<div
-	class={[
-		'contents lg:grid lg:gap-2',
-		compact ? 'lg:grid-cols-1' : 'lg:col-span-2 lg:row-start-2',
-		!compact && (spotifyUrl ? 'lg:grid-cols-[minmax(0,1.4fr)_minmax(0,2fr)]' : 'lg:grid-cols-2'),
-	]}
->
+<div class={['grid grid-cols-2 gap-2 lg:flex', compact ? 'lg:flex-col' : 'lg:flex-wrap']}>
+	{#if spotifyUrl}
+		<Button
+			size="sm"
+			class="library-primary-action col-span-2 min-h-11 gap-2 lg:min-h-9"
+			href={spotifyUrl}
+			target="_blank"
+			rel="noopener noreferrer"
+		>
+			<SpotifyIcon class="size-4" branded={false} />
+			Open in Spotify
+		</Button>
+	{/if}
 	<Button
-		size="sm"
-		class="library-primary-action col-span-2 row-start-3 min-h-11 gap-2 lg:col-span-1 lg:row-start-auto lg:min-h-9 lg:px-2"
+		{...secondaryButton}
+		class={spotifyUrl ? secondaryButton.class : 'library-primary-action col-span-2 min-h-11 gap-2 lg:min-h-9'}
 		onclick={onlistened}
 		disabled={!canMarkListened}
 	>
 		<Check size={16} aria-hidden="true" />
 		Mark as listened
 	</Button>
-
-	<div
-		class={[
-			'col-start-2 row-start-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,4.75rem),1fr))] gap-2 self-end lg:row-start-auto lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none lg:self-auto',
-			compact && 'lg:col-start-1',
-		]}
-	>
-		<Button {...secondaryButton} onclick={onshuffle} disabled={!canShuffle}>
+	{#if canShuffle}
+		<Button
+			{...secondaryButton}
+			class={`${secondaryButton.class} ${spotifyUrl ? '' : 'col-span-2'}`}
+			onclick={onshuffle}
+		>
 			<Shuffle size={16} aria-hidden="true" />
 			Shuffle
 		</Button>
-
-		{#if spotifyUrl}
-			<Button {...secondaryButton} href={spotifyUrl} target="_blank" rel="noopener noreferrer">
-				<SpotifyIcon class="size-4" branded={false} />
-				Spotify
-			</Button>
-		{/if}
-	</div>
+	{/if}
 </div>

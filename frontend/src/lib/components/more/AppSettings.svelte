@@ -11,12 +11,18 @@
 </script>
 
 <section aria-label="Data &amp; support" class="grid gap-6 lg:gap-8">
-	<SyncStatusSetting />
-	<div class="grid grid-cols-2 items-start gap-3">
-		<ImportLibrarySetting />
-		<ExportLibrarySetting />
+	<section aria-labelledby="more-library-data" class="grid gap-4">
+		<h2 id="more-library-data" class="text-xl font-semibold">Library data</h2>
+		<SyncStatusSetting />
+		<div class="grid grid-cols-2 items-start gap-3">
+			<ImportLibrarySetting />
+			<ExportLibrarySetting />
+		</div>
+	</section>
+	<div>
+		<h2 class="mb-3 text-xl font-semibold">Account</h2>
+		<AccountSettings />
 	</div>
-	<AccountSettings />
 	<div class="border-t border-(--more-muted)/20 pt-2">
 		<SettingRow title="About" icon={Info} tone="accent" onclick={() => appInformationDialog.open()} />
 	</div>

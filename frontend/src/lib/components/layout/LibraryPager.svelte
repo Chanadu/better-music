@@ -176,6 +176,6 @@
 
 {#if selectedIndex === 2}
 	<CreateFab type="artist" slate />
-{:else if selectedIndex === 3 || (selectedIndex === 1 && (!$database || $database.albums.some((album) => album.listened)))}
+{:else if (selectedIndex === 3 && (!$database || $database.albums.some((album) => !album.listened))) || (selectedIndex === 1 && (!$database || $database.albums.some((album) => album.listened)))}
 	<CreateFab type="album" slate />
 {/if}

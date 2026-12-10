@@ -45,7 +45,8 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
 
 		await page.getByRole('region', { name: 'Next up' }).getByRole('button', { name: 'Mark as listened' }).click();
 		const listen = page.getByRole('dialog', { name: 'Mark as listened' });
-		await listen.getByRole('button', { name: 'Save listen' }).click();
+		await expect(listen.getByRole('radio', { checked: true })).toHaveCount(0);
+		await listen.getByRole('button', { name: 'Save unrated' }).click();
 		await expect(page.getByRole('status').filter({ hasText: 'Album marked as listened' })).toBeVisible();
 		await expect(page.locator('ul[aria-label="Listening queue"] > li')).toHaveCount(0);
 		await expect(page.getByRole('heading', { name: 'Nothing in your queue' })).toBeVisible();
@@ -56,6 +57,30 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
 		}
 	});
 }
+
+test('an empty Home can create an artist while preserving the first album draft', async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 568 });
+	await mockLibrary(page, [], []);
+	await page.route('**/api/sync/*/push', (route) => route.fulfill({ json: [] }));
+	await page.goto('/');
+
+	const nextUp = page.getByRole('region', { name: 'Home', exact: true }).getByRole('region', { name: 'Next up' });
+	await expect(nextUp.getByText('Add an album to start your queue.')).toBeVisible();
+	await nextUp.getByRole('button', { name: 'Add album' }).click();
+	const addAlbum = page.getByRole('dialog', { name: 'Add album' });
+	await addAlbum.getByRole('textbox', { name: 'Album title' }).fill('First record');
+	await addAlbum.getByRole('button', { name: 'Create artist' }).click();
+
+	const addArtist = page.getByRole('dialog', { name: 'Create artist' });
+	await addArtist.getByRole('textbox', { name: 'Artist name' }).fill('First artist');
+	await addArtist.getByRole('button', { name: 'Create artist' }).click();
+	await expect(addAlbum.getByRole('textbox', { name: 'Album title' })).toHaveValue('First record');
+	await expect(addAlbum.getByRole('combobox', { name: 'Artist' }).locator('option:checked')).toHaveText(
+		'First artist',
+	);
+	await addAlbum.getByRole('button', { name: 'Add album' }).click();
+	await expect(nextUp.getByRole('link', { name: 'View First record' })).toBeVisible();
+});
 
 test('library search ranks matches offline and restores the selected sort', async ({ page, context }) => {
 	await openAlbums(page, [
@@ -138,6 +163,15 @@ test('desktop Listen places Next up left of the sortable queue and opens album d
 	const fourthStar = dialog.getByRole('radio', { name: '4 stars' });
 	await fourthStar.press('Space');
 	await expect(fourthStar).toBeChecked();
+	await fourthStar.locator('..').click();
+	await expect(fourthStar).not.toBeChecked();
+	await expect(dialog.getByRole('button', { name: 'Save unrated' })).toBeEnabled();
+	await fourthStar.press('Space');
+	await expect(fourthStar).toBeChecked();
+	await fourthStar.press('Space');
+	await expect(fourthStar).not.toBeChecked();
+	await fourthStar.press('Space');
+	await expect(fourthStar).toBeChecked();
 	await dialog.getByRole('button', { name: 'Add note' }).click();
 	const notes = page.getByRole('dialog', { name: 'Notes' });
 	await notes.getByRole('textbox', { name: 'Listening notes' }).fill('Saved from the listen sheet');
@@ -190,6 +224,9 @@ test('desktop Listen keeps Next up visible while the page scrolls the queue', as
 	const rows = page.getByRole('list', { name: 'Listening queue' }).getByRole('listitem');
 	await expect(rows).toHaveCount(longQueue.length);
 	const start = await bounds(nextUp);
+	const artwork = nextUp.getByRole('link', { name: /^View Queued album/ }).locator('[role="img"]');
+	expect((await bounds(artwork)).width).toBeCloseTo(start.width);
+	expect((await bounds(nextUp.getByRole('button', { name: 'Mark as listened' }))).width).toBeCloseTo(start.width);
 	const firstRow = await bounds(rows.first());
 	await page.mouse.move(start.x + start.width / 2, start.y + 8);
 	await page.mouse.wheel(0, 400);

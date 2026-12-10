@@ -208,7 +208,7 @@ test('a reset URL without a token points back to recovery', async ({ page }) => 
 	await page.goto('/auth/reset-password');
 	await expect(page.getByRole('alert')).toContainText(/reset link/);
 	await expect(page.getByLabel('New password', { exact: true })).toHaveCount(0);
-	await page.getByRole('link', { name: 'Get a new reset link' }).click();
+	await page.getByRole('link', { name: 'Request a reset link from your administrator' }).click();
 	await expect(page).toHaveURL('/forgot-password');
 });
 

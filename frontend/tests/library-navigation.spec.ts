@@ -108,7 +108,10 @@ test.describe('on a touchscreen', () => {
 
 test('mobile artwork extends into the top safe area while navigation stays below it', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
-	await mockLibrary(page, albums);
+	await mockLibrary(
+		page,
+		albums.map((album) => ({ ...album, cover_url: '/pwa-icon-192.png' })),
+	);
 	for (const [url, artworkName] of [
 		[`/album?id=${albums[0].id}&artist_id=${artist.id}`, 'First Album album cover'],
 		[`/artist?id=${artist.id}`, 'Test Artist artist portrait'],
@@ -123,6 +126,38 @@ test('mobile artwork extends into the top safe area while navigation stays below
 	}
 });
 
+for (const [device, viewport] of [
+	['mobile', { width: 390, height: 844 }],
+	['desktop', { width: 1280, height: 1000 }],
+] as const) {
+	test(`album cover and placeholders have the same size on ${device}`, async ({ page }) => {
+		const cases = [
+			{ ...albums[0], cover_url: '/pwa-icon-192.png' },
+			{ ...albums[1], cover_url: null },
+			{ ...albums[2], cover_url: '/missing-cover.jpg' },
+		];
+		await page.setViewportSize(viewport);
+		await page.route('**/missing-cover.jpg', (route) => route.fulfill({ status: 404, body: '' }));
+		await mockLibrary(page, cases);
+
+		const previews = [];
+		for (const album of cases) {
+			await page.goto(`/album?id=${album.id}&artist_id=${artist.id}`);
+			const artwork = page.getByRole('img', { name: `${album.title} album cover` });
+			await expect(artwork).toBeVisible();
+			if (album === cases[0]) {
+				await expect
+					.poll(() => artwork.evaluate((image) => (image as HTMLImageElement).naturalWidth))
+					.toBeGreaterThan(0);
+			} else {
+				await expect(artwork).toHaveText(album.title.charAt(0));
+			}
+			previews.push(await bounds(artwork));
+		}
+		expect(previews.slice(1)).toEqual([previews[0], previews[0]]);
+	});
+}
+
 test('the mobile page canvas and browser chrome use the same Slate Glacier color', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await mockLibrary(page, albums);
@@ -132,4 +167,15 @@ test('the mobile page canvas and browser chrome use the same Slate Glacier color
 	await expect(page.locator('html')).toHaveCSS('background-color', canvas);
 	await expect(page.locator('body')).toHaveCSS('background-color', canvas);
 	await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#20272e');
+});
+
+test('unknown pages and stale album links offer a return path', async ({ page }) => {
+	await mockLibrary(page, albums);
+	await page.goto('/unavailable-page');
+	await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Return to Home' })).toHaveAttribute('href', '/');
+
+	await page.goto(`/album?id=00000000-0000-4000-8000-000000000099&artist_id=${artist.id}&from=%2Flisten`);
+	await expect(page.getByText('Album not found.')).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Back to Listen' })).toHaveAttribute('href', '/listen');
 });

@@ -5,9 +5,9 @@
 	let {
 		listened = $bindable(false),
 		listenedAt = $bindable(''),
-		rating = $bindable(5),
+		rating = $bindable(null),
 		showToggle = true,
-	}: { listened?: boolean; listenedAt?: string; rating?: number; showToggle?: boolean } = $props();
+	}: { listened?: boolean; listenedAt?: string; rating?: number | null; showToggle?: boolean } = $props();
 
 	function toggleListened() {
 		if (!listened || listenedAt) return;

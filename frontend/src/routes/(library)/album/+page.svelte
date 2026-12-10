@@ -57,7 +57,7 @@
 			<div class="grid justify-items-center gap-3">
 				<Disc3 size={32} class="text-(--bm-accent)" aria-hidden="true" />
 				<p>Album not found.</p>
-				<LibraryBackLink href="/albums" label="Back to albums" />
+				<LibraryBackLink href={backHref} label={backLabel === 'Back' ? 'Back' : `Back to ${backLabel}`} />
 			</div>
 		{/if}
 	</div>

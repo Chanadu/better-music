@@ -11,17 +11,20 @@
 		selected = $bindable(undefined),
 		selectedArtistId = $bindable(''),
 		showArtistPicker = true,
+		onmanual,
 	}: {
 		type: 'artist' | 'album';
 		selected?: Row;
 		selectedArtistId?: string;
 		showArtistPicker?: boolean;
+		onmanual?: () => void;
 	} = $props();
 
 	let query = $state('');
 	let rows = $state<Row[]>([]);
 	let loading = $state(false);
 	let message = $state('Enter a name to search Spotify.');
+	let failed = $state(false);
 	let timer: ReturnType<typeof setTimeout>;
 	let request = 0;
 	const radioName = $props.id();
@@ -66,10 +69,21 @@
 			rows = [...new Map(results.map((row) => [row.id, row])).values()];
 			message = rows.length ? '' : `No ${type}s found.`;
 		} catch {
-			if (pending === request) message = 'Spotify search failed. Change your search to try again.';
+			if (pending === request) {
+				failed = true;
+				message = 'Spotify search failed. Try again or enter the details manually.';
+			}
 		} finally {
 			if (pending === request) loading = false;
 		}
+	}
+
+	function retry() {
+		const current = query.trim();
+		if (!current || loading) return;
+		failed = false;
+		loading = true;
+		void search(current, ++request);
 	}
 
 	function changed(event: Event) {
@@ -77,6 +91,7 @@
 		const pending = ++request;
 		const current = (event.target as HTMLInputElement).value.trim();
 		rows = [];
+		failed = false;
 		loading = Boolean(current);
 		message = current ? '' : 'Enter a name to search Spotify.';
 		if (current) timer = setTimeout(() => void search(current, pending), 250);
@@ -102,6 +117,25 @@
 			</ul>
 		{/if}
 	</div>
+
+	{#if failed || onmanual}
+		<div class="flex flex-wrap gap-2">
+			{#if failed}
+				<button
+					type="button"
+					class="library-nav-focus min-h-11 cursor-pointer rounded-lg bg-(--bm-secondary) px-3 text-sm font-semibold hover:text-(--bm-primary)"
+					onclick={retry}>Retry search</button
+				>
+			{/if}
+			{#if onmanual}
+				<button
+					type="button"
+					class="library-nav-focus min-h-11 cursor-pointer rounded-lg px-3 text-sm font-semibold text-(--bm-primary) hover:underline"
+					onclick={onmanual}>Enter manually</button
+				>
+			{/if}
+		</div>
+	{/if}
 
 	{#if type === 'album' && showArtistPicker && selected?.artists && selected.artists.length > 1}
 		<FloatingField label="Artist credit">

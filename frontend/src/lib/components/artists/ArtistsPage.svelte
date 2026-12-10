@@ -92,6 +92,13 @@
 		<p class="py-4 text-sm text-(--bm-text-muted)" role="status">
 			{search ? 'No artists match your search.' : 'No artists yet.'}
 		</p>
+		{#if search}
+			<button
+				type="button"
+				class="library-nav-focus min-h-11 w-fit cursor-pointer rounded-md px-2 text-sm font-semibold text-(--bm-primary) hover:underline"
+				onclick={() => (query = '')}>Clear search</button
+			>
+		{/if}
 	{:else}
 		<LibrarySortRow
 			{columns}

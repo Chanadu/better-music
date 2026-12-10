@@ -84,7 +84,7 @@
 	}}
 >
 	{#if searching}
-		<SpotifySearch type="artist" bind:selected />
+		<SpotifySearch type="artist" bind:selected onmanual={() => (searching = false)} />
 	{:else}
 		<div class="grid gap-3.5">
 			<ManualArtistForm bind:name />

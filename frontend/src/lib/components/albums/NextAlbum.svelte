@@ -11,6 +11,7 @@
 	import EditAlbumModal from '$lib/components/albums/EditAlbumModal.svelte';
 	import MediaThumbnail from '$lib/components/common/MediaThumbnail.svelte';
 	import AlbumActions from '$lib/components/albums/AlbumActions.svelte';
+	import CreateFab from '$lib/components/create/CreateFab.svelte';
 	import {
 		albumsLibrary,
 		database,
@@ -91,29 +92,38 @@
 	<h2 id={headingId} class={['text-2xl font-semibold', compact ? 'mb-3' : 'mb-4']}>Next up</h2>
 
 	{#if album}
-		<div class={['grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 lg:gap-x-6', compact && 'lg:grid-cols-1']}>
-			<a
-				href={withReturnTo(`/album?id=${album.id}&artist_id=${album.artist_id}`, returnUrl())}
-				aria-label={`View ${album.title}`}
-				class={[
-					'row-span-2 self-center rounded-lg lg:row-span-1',
-					compact ?
-						'w-[min(34vw,9rem)] lg:w-full lg:max-w-72'
-					:	'w-[min(40vw,12rem)] lg:w-[clamp(11rem,17vw,16rem)]',
-				]}
-			>
-				<MediaThumbnail variant="card" imageUrl={album.cover_url ?? ''} label={album.title} />
-			</a>
-
-			<div class="min-w-0 self-end lg:self-center" aria-live="polite" aria-atomic="true">
-				<h3 class="text-xl leading-tight font-semibold wrap-break-word min-[375px]:text-2xl lg:text-3xl">
-					{album.title}
-					<RecordSyncBadge entity="album" id={album.id} />
-				</h3>
-				<p class="mt-1 text-sm wrap-break-word text-(--bm-text-muted)">{artist?.name ?? 'Unknown artist'}</p>
-				{#if album.year}
-					<p class="mt-1 text-sm text-(--bm-text-muted)">{album.year}</p>
-				{/if}
+		<div class="grid gap-3">
+			<div class="min-w-0" aria-live="polite" aria-atomic="true">
+				<a
+					href={withReturnTo(`/album?id=${album.id}&artist_id=${album.artist_id}`, returnUrl())}
+					aria-label={`View ${album.title}`}
+					class={[
+						'library-nav-focus group grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 rounded-lg lg:gap-6',
+						compact && 'lg:grid-cols-1 lg:gap-3',
+					]}
+				>
+					<div
+						class={compact ? 'w-[min(34vw,9rem)] lg:w-full' : (
+							'w-[min(40vw,12rem)] lg:w-[clamp(11rem,17vw,16rem)]'
+						)}
+					>
+						<MediaThumbnail variant="card" imageUrl={album.cover_url ?? ''} label={album.title} />
+					</div>
+					<div class="min-w-0">
+						<h3
+							class="text-xl leading-tight font-semibold wrap-break-word group-hover:text-(--bm-primary) min-[375px]:text-2xl lg:text-3xl"
+						>
+							{album.title}
+							<RecordSyncBadge entity="album" id={album.id} />
+						</h3>
+						<p class="mt-1 text-sm wrap-break-word text-(--bm-text-muted)">
+							{artist?.name ?? 'Unknown artist'}
+						</p>
+						{#if album.year}
+							<p class="mt-1 text-sm text-(--bm-text-muted)">{album.year}</p>
+						{/if}
+					</div>
+				</a>
 			</div>
 			<AlbumActions
 				{compact}
@@ -135,8 +145,12 @@
 			Loading your next album…
 		</div>
 	{:else if !unlistened.length}
-		<p class="mb-3 text-sm text-(--bm-text-muted)">Your queue is all caught up.</p>
-		<Button href="/listen" color="alternative">Open Listen</Button>
+		<p class="mb-3 text-sm text-(--bm-text-muted)">
+			{$database.albums.some(({ listened }) => listened) ?
+				'Your queue is all caught up.'
+			:	'Add an album to start your queue.'}
+		</p>
+		<CreateFab type="album" inline />
 	{/if}
 </section>
 

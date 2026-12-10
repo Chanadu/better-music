@@ -38,7 +38,7 @@
 	let comment = $state('');
 	let listened = $state(false);
 	let listenedAt = $state('');
-	let rating = $state(5);
+	let rating = $state<number | null>(null);
 	let error = $state('');
 	let refreshed = $state(false);
 	let saving = $state(false);
@@ -68,7 +68,7 @@
 			:	undefined,
 		comment: comment.trim() !== (source?.comment?.trim() ?? '') ? comment.trim() || null : undefined,
 		listened: listened !== source?.listened ? listened : undefined,
-		rating: listened && (!source?.listened || rating !== (source.rating ?? 5)) ? rating : undefined,
+		rating: listened && (!source?.listened || rating !== (source.rating ?? null)) ? rating : undefined,
 		listened_at:
 			listened && (!source?.listened || listenedAt !== dateInputValue(source.listened_at)) ?
 				listenedAt || null
@@ -96,7 +96,7 @@
 		comment = current.comment ?? '';
 		listened = current.listened;
 		listenedAt = dateInputValue(current.listened_at);
-		rating = current.rating ?? 5;
+		rating = current.rating ?? null;
 	}
 
 	function formatError(value: unknown, fallback: string) {
@@ -188,8 +188,11 @@
 	: 'Edit album'}
 	saveLabel={view === 'spotify' ? 'Use this album'
 	: view === 'notes' ? 'Done'
-	: marking ? 'Save listen'
-	: 'Save changes'}
+	: marking ?
+		rating === null ?
+			'Save unrated'
+		:	'Save listen'
+	:	'Save changes'}
 	layout={marking && view === 'details' ? 'sheet' : 'workflow'}
 	error={view === 'details' ? error : ''}
 	{saving}
@@ -226,7 +229,7 @@
 					<FormRecordPreview {title} artist={artist.name} {coverUrl} />
 				</div>
 			{/if}
-			<SpotifySearch type="album" bind:selected showArtistPicker={false} />
+			<SpotifySearch type="album" bind:selected showArtistPicker={false} onmanual={() => (view = 'details')} />
 		</div>
 	{:else if view === 'notes'}
 		<ListeningNotesField bind:value={noteDraft} expanded />

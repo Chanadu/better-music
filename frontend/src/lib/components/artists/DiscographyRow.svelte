@@ -85,10 +85,10 @@
 				{/if}
 				<div class="@min-[44rem]:hidden">
 					{#if !showAddedDate && listened && listenedAt}
-						<span class="sr-only">Listened</span>
+						<span class="block">Listened</span>
 						<time datetime={listenedAt}>{listened}</time>
 					{:else if added}
-						<span class="sr-only">Added</span>
+						<span class="block">Added</span>
 						<time datetime={album.created_at}>{added}</time>
 					{/if}
 				</div>

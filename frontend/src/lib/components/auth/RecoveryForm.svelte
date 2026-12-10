@@ -52,7 +52,7 @@
 			<p role="alert" class="auth-error">
 				Open the single-use reset link from your administrator to choose a new password.
 			</p>
-			<a class="auth-link w-fit text-sm" href="/forgot-password">Get a new reset link</a>
+			<a class="auth-link w-fit text-sm" href="/forgot-password">Request a reset link from your administrator</a>
 		</div>
 	{:else}
 		<form class="flex grow flex-col" aria-busy={busy} onsubmit={submit}>
