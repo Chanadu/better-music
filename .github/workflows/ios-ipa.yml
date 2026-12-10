@@ -11,7 +11,13 @@ on:
       - 'client/go.mod'
       - 'client/go.sum'
       - 'deploy/ios/**'
-      - 'frontend/**'
+      - 'frontend/src/**'
+      - 'frontend/static/**'
+      - 'frontend/package.json'
+      - 'frontend/package-lock.json'
+      - 'frontend/svelte.config.js'
+      - 'frontend/tsconfig.json'
+      - 'frontend/vite.config.ts'
   workflow_dispatch:
 
 permissions:

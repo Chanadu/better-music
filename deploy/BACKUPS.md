@@ -57,18 +57,26 @@ The job has no email or push notifications configured.
 
 ## Verify a restore
 
-Archive listing is checked on every backup, but a successful restore into an
-empty test database is the stronger check. Substitute the exact backup filename:
+Restore the archive into an empty test database and check the restored row
+counts. Substitute the exact backup filename and use an unused database name.
 
 ```sh
-sudo -u postgres createdb better_music_restore_check
-sudo -u postgres pg_restore --exit-on-error --no-owner --no-privileges --dbname=better_music_restore_check /var/lib/better-music-backups/BACKUP_FILENAME.dump
-sudo -u postgres psql -d better_music_restore_check -c 'SELECT count(*) FROM users; SELECT count(*) FROM artists; SELECT count(*) FROM albums;'
+sudo -u postgres createdb better_music_restore_check &&
+  sudo -u postgres pg_restore --exit-on-error --no-owner --no-privileges \
+    --dbname=better_music_restore_check /var/lib/better-music-backups/BACKUP_FILENAME.dump &&
+  sudo -u postgres psql -v ON_ERROR_STOP=1 -d better_music_restore_check -c '
+    SELECT (SELECT count(*) FROM users) AS users,
+           (SELECT count(*) FROM library_artists) AS artists,
+           (SELECT count(*) FROM library_albums) AS albums;'
+```
+
+When you finish inspecting the restore, drop the test database.
+
+```sh
 sudo -u postgres dropdb better_music_restore_check
 ```
 
-Use an unused test database name. Never restore into the live database for this
-check. For disaster recovery, provision the app's PostgreSQL login and an empty
+For disaster recovery, provision the app's PostgreSQL login and an empty
 database owned by that login, then restore with `--no-owner --no-privileges`
 as the app login (or use `--role` as a database administrator). Dumps do not
 include cluster-wide roles or their passwords. Keep the backend environment
