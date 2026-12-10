@@ -206,6 +206,8 @@ go test ./...
 
 Backend integration tests start a disposable PostgreSQL cluster when `initdb` and `pg_ctl` are on `PATH`. Alternatively, set `TEST_POSTGRES_URL` to a PostgreSQL URL whose user can create test databases. Tests create separate databases rather than migrating the supplied database. Set `REQUIRE_TEST_DB=1` to fail instead of skipping when PostgreSQL binaries are unavailable.
 
+CI runs the Go suite and the real-backend offline sync browser test against disposable PostgreSQL and SuperTokens services. To run the browser test locally, set `TEST_POSTGRES_URL` to an empty disposable database, plus `TEST_SUPERTOKENS_URI` and `TEST_SUPERTOKENS_API_KEY` for a test Core. Run `npm run test:sync` from `frontend/`. Playwright starts the test backend on port 18080 and the frontend preview on port 4173. The backend migrates the supplied database, and the test creates a new account.
+
 The session, account, library replication, and Spotify routes use Huma and the Orval-generated frontend client. After
 changing a Huma contract, run `npm --prefix frontend run generate:api` from
 the repository root with Node.js 22.18 or newer and the frontend dependencies
