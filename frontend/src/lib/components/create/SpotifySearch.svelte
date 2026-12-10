@@ -102,7 +102,7 @@
 
 <div class="grid gap-3">
 	<div oninput={changed} class="[&_input::-webkit-search-cancel-button]:appearance-auto">
-		<SearchBar placeholder={`Search Spotify for ${type}s`} bind:value={query} slate />
+		<SearchBar placeholder={`Search Spotify for ${type}s`} bind:value={query} />
 	</div>
 
 	<div aria-busy={loading}>

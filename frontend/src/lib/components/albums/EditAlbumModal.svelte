@@ -19,14 +19,12 @@
 		artist,
 		dialog = $bindable(),
 		onclose,
-		onupdated,
 		onsave,
 	}: {
 		album: Album;
 		artist: Artist;
 		dialog?: HTMLDialogElement;
 		onclose?: () => void;
-		onupdated?: (album: Album) => void;
 		onsave: (payload: UpdateAlbumRequest) => Promise<Album>;
 	} = $props();
 	const notify = getLibraryNotice();
@@ -169,7 +167,6 @@
 					album: { title: updated.title, coverUrl: updated.cover_url ?? undefined },
 				});
 			}
-			onupdated?.(updated);
 		} catch (e) {
 			error = formatError(e, 'Failed to save album');
 		} finally {

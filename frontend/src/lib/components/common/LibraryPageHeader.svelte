@@ -87,7 +87,6 @@
 					placeholder={searchLabel}
 					bind:value={query}
 					bind:input={searchInput}
-					slate
 					onescape={closeSearch}
 				/>
 			</div>
@@ -119,7 +118,7 @@
 		</div>
 
 		<div class="hidden w-64 @min-[44rem]:block">
-			<SearchBar placeholder={searchLabel} bind:value={query} slate onescape={closeSearch} />
+			<SearchBar placeholder={searchLabel} bind:value={query} onescape={closeSearch} />
 		</div>
 
 		<LibraryControlTray

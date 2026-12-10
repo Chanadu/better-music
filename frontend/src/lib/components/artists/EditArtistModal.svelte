@@ -13,13 +13,11 @@
 	let {
 		artist,
 		dialog = $bindable(),
-		onupdated,
 		onsave,
 	}: {
 		artist: Artist;
 		dialog?: HTMLDialogElement;
-		onupdated?: (artist: Artist) => void;
-		onsave: (payload: UpdateArtistRequest) => Promise<Artist>;
+		onsave: (payload: UpdateArtistRequest) => Promise<unknown>;
 	} = $props();
 
 	let name = $state('');
@@ -95,10 +93,8 @@
 		saving = true;
 		error = '';
 		try {
-			const updated = await onsave(changes);
-
+			await onsave(changes);
 			dialog?.close();
-			onupdated?.(updated);
 		} catch (e) {
 			error = formatError(e, 'Failed to save artist');
 		} finally {

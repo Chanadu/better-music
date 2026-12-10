@@ -16,11 +16,9 @@
 
 	let {
 		dialog = $bindable(),
-		onclose,
 		initialArtistId,
 	}: {
 		dialog?: HTMLDialogElement;
-		onclose?: () => void;
 		initialArtistId?: EntityId;
 	} = $props();
 
@@ -214,10 +212,7 @@
 		}
 	: addingArtist ? addArtist
 	: save}
-	onclose={() => {
-		reset();
-		onclose?.();
-	}}
+	onclose={reset}
 >
 	{#if searching}
 		<SpotifySearch

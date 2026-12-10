@@ -4,11 +4,7 @@
 	import CreateArtistModal from './CreateArtistModal.svelte';
 	import { tick } from 'svelte';
 
-	let {
-		type,
-		inline = false,
-		slate = false,
-	}: { type: 'artist' | 'album'; inline?: boolean; slate?: boolean } = $props();
+	let { type, inline = false }: { type: 'artist' | 'album'; inline?: boolean } = $props();
 	let dialog = $state<HTMLDialogElement>();
 	let mounted = $state(false);
 
@@ -35,16 +31,11 @@
 	>
 		<button
 			type="button"
-			class={[
-				'btn btn-lg btn-circle hover-lift pointer-events-auto cursor-pointer',
-				slate ?
-					'border-transparent bg-(--bm-primary) text-(--bm-primary-text) hover:bg-(--bm-accent)'
-				:	'btn-accent',
-			]}
+			class="btn btn-lg btn-circle hover-lift pointer-events-auto cursor-pointer border-transparent bg-(--bm-primary) text-(--bm-primary-text) hover:bg-(--bm-accent)"
 			aria-label={`Create ${type}`}
 			onclick={openModal}
 		>
-			{#if slate}<Plus size={24} aria-hidden="true" />{:else}+{/if}
+			<Plus size={24} aria-hidden="true" />
 		</button>
 	</div>
 {/if}

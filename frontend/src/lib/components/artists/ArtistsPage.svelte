@@ -81,7 +81,7 @@
 		{#snippet actions()}
 			{#if showCreate}
 				<div class="hidden @min-[44rem]:block"><CreateFab type="artist" inline /></div>
-				<div class="@min-[44rem]:hidden"><CreateFab type="artist" slate /></div>
+				<div class="@min-[44rem]:hidden"><CreateFab type="artist" /></div>
 			{/if}
 		{/snippet}
 	</LibraryPageHeader>

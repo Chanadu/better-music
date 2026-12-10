@@ -10,7 +10,7 @@
 	import { markArtistAsNew } from '$lib/scripts/newly-added';
 	import type { SpotifyRow as Row } from '$lib/scripts/types';
 
-	let { dialog = $bindable(), onclose }: { dialog?: HTMLDialogElement; onclose?: () => void } = $props();
+	let { dialog = $bindable() }: { dialog?: HTMLDialogElement } = $props();
 
 	let searching = $state(false);
 	let linked = $state<Row>();
@@ -78,10 +78,7 @@
 			searching = false;
 		}
 	:	save}
-	onclose={() => {
-		reset();
-		onclose?.();
-	}}
+	onclose={reset}
 >
 	{#if searching}
 		<SpotifySearch type="artist" bind:selected onmanual={() => (searching = false)} />

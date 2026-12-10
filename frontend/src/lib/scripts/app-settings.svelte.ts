@@ -1,6 +1,6 @@
 import { persistentStorage } from './storage';
 
-export const daisyThemes = [
+const daisyThemes = [
 	'light',
 	'dark',
 	'cupcake',
@@ -39,7 +39,7 @@ export const daisyThemes = [
 ] as const;
 
 type DaisyTheme = (typeof daisyThemes)[number];
-export type ThemePreference = 'system' | 'bettermusic' | DaisyTheme;
+type ThemePreference = 'system' | 'bettermusic' | DaisyTheme;
 
 type SettingDefinition<T> = {
 	defaultValue: T;
@@ -50,20 +50,7 @@ function defineSetting<T>(defaultValue: T, isValid: (value: unknown) => value is
 	return { defaultValue, isValid };
 }
 
-export const defaultRatingLabels = [
-	"just don't",
-	'terrible',
-	'bad',
-	'meh',
-	'okay',
-	'solid',
-	'good',
-	'great',
-	'incredible',
-	'whoa',
-];
-
-export const defaultRatingColors = [
+const defaultRatingColors = [
 	'#DC2626',
 	'#EF4444',
 	'#F97316',
@@ -81,13 +68,6 @@ const definitions = {
 		'bettermusic' as ThemePreference,
 		(value): value is ThemePreference =>
 			value === 'system' || value === 'bettermusic' || daisyThemes.includes(value as DaisyTheme),
-	),
-	ratingLabels: defineSetting(
-		defaultRatingLabels,
-		(value): value is string[] =>
-			Array.isArray(value) &&
-			value.length === 10 &&
-			value.every((label) => typeof label === 'string' && label.length <= 40),
 	),
 	ratingColors: defineSetting(
 		defaultRatingColors,
@@ -133,12 +113,6 @@ class AppSettings {
 			this.#updateDeviceTheme();
 			if (this.values.theme === 'system') this.#applyTheme();
 		});
-	}
-
-	set<Key extends keyof SettingValues>(key: Key, value: SettingValues[Key]) {
-		this.values[key] = value;
-		persistentStorage.setJson(storageKey, this.values);
-		if (key === 'theme') this.#applyTheme();
 	}
 
 	#applyTheme() {
