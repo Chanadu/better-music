@@ -1,0 +1,61 @@
+name: Backend and sync tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-and-sync:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: better_music_test
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
+      supertokens:
+        image: supertokens/supertokens-postgresql:12.4.1@sha256:c74eef1f69b78388d6a3b5af142c8338be7824e532fe6d9e778a932227151637
+        env:
+          API_KEYS: better-music-ci-local-key
+        ports:
+          - 3567:3567
+    env:
+      TEST_POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:5432/better_music_test?sslmode=disable
+      TEST_SUPERTOKENS_URI: http://127.0.0.1:3567
+      TEST_SUPERTOKENS_API_KEY: better-music-ci-local-key
+      REQUIRE_TEST_DB: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Wait for SuperTokens Core
+        run: curl --fail --silent --show-error --max-time 2 --retry 30 --retry-connrefused --retry-delay 1 "$TEST_SUPERTOKENS_URI/hello"
+      - name: Run Go tests
+        working-directory: backend
+        run: go test -count=1 ./...
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - name: Test offline album sync
+        run: npm run test:sync
+        working-directory: frontend
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: offline-sync-test-results
+          path: frontend/test-results/
+          if-no-files-found: ignore

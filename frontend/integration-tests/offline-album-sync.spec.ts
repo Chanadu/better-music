@@ -11,11 +11,11 @@ test('an offline album edit survives reload and syncs exactly once', async ({ pa
 	await page.goto('/create-account');
 	await page.getByLabel('Email address').fill(`sync-${randomUUID()}@example.com`);
 	await page.getByLabel('Password', { exact: true }).fill(password);
-	await page.getByLabel('Confirm password').fill(password);
+	await page.getByLabel('Confirm password', { exact: true }).fill(password);
 	await page.getByRole('button', { name: 'Create account' }).click();
 	await expect(page).toHaveURL('/');
 
-	const nextUp = page.getByRole('region', { name: 'Home', exact: true }).getByRole('region', { name: 'Next up' });
+	const nextUp = page.getByRole('region', { name: 'Next up', exact: true });
 	await nextUp.getByRole('button', { name: 'Add album' }).click();
 	const addAlbum = page.getByRole('dialog', { name: 'Add album' });
 	await addAlbum.getByRole('textbox', { name: 'Album title' }).fill(originalTitle);
@@ -44,7 +44,11 @@ test('an offline album edit survives reload and syncs exactly once', async ({ pa
 		.poll(async () => (await pullAlbums()).documents, { timeout: 15_000 })
 		.toEqual([expect.objectContaining(originalAlbum)]);
 	const before = await pullAlbums();
-	await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+	await page.waitForFunction(async () => (await navigator.serviceWorker.ready).active !== null, undefined, {
+		timeout: 15_000,
+	});
+	await page.reload();
+	await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 5_000 });
 
 	await context.setOffline(true);
 	await page.getByRole('button', { name: 'Edit album', exact: true }).click();

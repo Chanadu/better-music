@@ -1,6 +1,7 @@
 import { defineConfig } from '@playwright/test';
-import config, { previewServer } from './playwright.config';
+import config, { previewCommand, previewURL } from './playwright.config';
 
+const apiPort = 18080;
 const { TEST_POSTGRES_URL, TEST_SUPERTOKENS_URI, TEST_SUPERTOKENS_API_KEY } = process.env;
 if (!TEST_POSTGRES_URL || !TEST_SUPERTOKENS_URI || !TEST_SUPERTOKENS_API_KEY) {
 	throw new Error(
@@ -8,27 +9,32 @@ if (!TEST_POSTGRES_URL || !TEST_SUPERTOKENS_URI || !TEST_SUPERTOKENS_API_KEY) {
 	);
 }
 
-export default defineConfig(config, {
+export default defineConfig({
+	...config,
 	testDir: './integration-tests',
-	use: { serviceWorkers: 'allow' },
+	use: { ...config.use, serviceWorkers: 'allow' },
 	webServer: [
-		previewServer,
 		{
 			command: 'go run .',
 			cwd: '../backend',
-			port: 8080,
+			port: apiPort,
 			timeout: 120_000,
 			env: {
 				POSTGRES_URL: TEST_POSTGRES_URL,
 				SUPERTOKENS_CONNECTION_URI: TEST_SUPERTOKENS_URI,
 				SUPERTOKENS_API_KEY: TEST_SUPERTOKENS_API_KEY,
-				AUTH_API_DOMAIN: previewServer.url,
-				AUTH_WEBSITE_DOMAIN: previewServer.url,
+				AUTH_API_DOMAIN: previewURL,
+				AUTH_WEBSITE_DOMAIN: previewURL,
 				SERVER_HOST: '127.0.0.1',
-				SERVER_PORT: '8080',
+				SERVER_PORT: String(apiPort),
 				LOG_ENABLE: 'false',
 				LOG_DEBUG: 'false',
 			},
+		},
+		{
+			command: `${previewCommand} --config integration-tests/preview.config.ts`,
+			url: previewURL,
+			env: { BETTER_MUSIC_API_PROXY: `http://127.0.0.1:${apiPort}` },
 		},
 	],
 });
