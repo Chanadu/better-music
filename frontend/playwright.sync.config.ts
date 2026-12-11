@@ -12,6 +12,8 @@ if (!TEST_POSTGRES_URL || !TEST_SUPERTOKENS_URI || !TEST_SUPERTOKENS_API_KEY) {
 export default defineConfig({
 	...config,
 	testDir: './integration-tests',
+	// The disposable in-memory SuperTokens Core uses SQLite and can reject concurrent signups.
+	workers: 1,
 	use: { ...config.use, serviceWorkers: 'allow' },
 	webServer: [
 		{

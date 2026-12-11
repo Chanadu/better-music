@@ -80,10 +80,15 @@ export function parseLibraryImport(text: string): ImportedLibrary {
 		return fail('Invalid text field.');
 	};
 
-	const date = (value: unknown): string | null => {
+	const date = (value: unknown, allowDateOnly = false): string | null => {
 		const result = nullableString(value);
+		if (result === null) return null;
 
-		if (result !== null && (!/^\d{4}-\d{2}-\d{2}T/.test(result) || !Number.isFinite(Date.parse(result)))) {
+		const timestamp = Date.parse(result);
+		if (!Number.isFinite(timestamp)) fail('Invalid date.');
+		if (allowDateOnly && /^\d{4}-\d{2}-\d{2}$/.test(result)) {
+			if (new Date(timestamp).toISOString().slice(0, 10) !== result) fail('Invalid date.');
+		} else if (!/^\d{4}-\d{2}-\d{2}T/.test(result)) {
 			fail('Invalid date.');
 		}
 
@@ -147,7 +152,7 @@ export function parseLibraryImport(text: string): ImportedLibrary {
 			fail('Invalid album year.');
 		}
 
-		const listenedAt = date(row.listened_at);
+		const listenedAt = date(row.listened_at, true);
 		if (!row.listened && (row.rating != null || listenedAt !== null)) {
 			fail('Unlistened albums cannot have ratings or listening dates.');
 		}
