@@ -692,6 +692,18 @@ export const albumsLibrary = {
 
 			return albumFields(old, payload);
 		}) as Promise<Album>,
+	restoreListen: async (previous: Album, moved: Album) =>
+		edit('albums', moved.id, (old) => {
+			if (!old || !('title' in old) || old.listened || old.edited_at !== moved.edited_at)
+				throw new Error('This album changed after it was moved. Reopen it to edit its listening details.');
+
+			return albumFields(old, {
+				artist_id: old.artist_id,
+				listened: true,
+				rating: previous.rating,
+				listened_at: previous.listened_at,
+			});
+		}) as Promise<Album>,
 	delete: async (id: EntityId) =>
 		edit('albums', id, (old) => {
 			if (!old) throw new Error('Album not found');

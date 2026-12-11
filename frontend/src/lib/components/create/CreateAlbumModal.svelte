@@ -45,6 +45,9 @@
 	});
 
 	const artists = $derived($database?.artists ?? []);
+	const dirty = $derived(
+		Boolean(name || year || comment || linked || artistName || listened || artistId !== (initialArtistId ?? '')),
+	);
 	const canSaveAlbum = $derived(!saving && isLibraryName(name) && Boolean(linkedCredit || artistId) && yearValid);
 	const activeView = $derived.by(() => {
 		switch (view) {
@@ -149,6 +152,7 @@
 			const artist = existing ?? (await artistsLibrary.create({ name }));
 			if (!existing) markArtistAsNew(artist.id);
 			artistId = artist.id;
+			artistName = '';
 			view = 'album';
 		} catch (value) {
 			error = formatError(value, 'Failed to save artist');
@@ -203,6 +207,7 @@
 	layout="workflow"
 	error={view === 'spotify' ? '' : error}
 	{saving}
+	{dirty}
 	onback={view === 'album' ? undefined : backToAlbum}
 	onclose={reset}
 >

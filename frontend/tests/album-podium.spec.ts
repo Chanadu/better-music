@@ -97,6 +97,27 @@ test('podium highlights clear when leaving, canceling, or dropping', async ({ pa
 test.describe('on a touchscreen', () => {
 	test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
+	test('tapping an empty podium slot opens a searchable album picker and saves the choice', async ({ page }) => {
+		const { podium } = await openAlbums(page, [
+			albums[0],
+			{ ...albums[1], rating: null },
+			{ ...albums[3], rating: null },
+		]);
+		const spot = podium.getByRole('listitem', { name: 'Spot 2' });
+		await spot.getByRole('button', { name: 'Choose album for spot 2' }).tap();
+		const picker = page.getByRole('dialog', { name: 'Choose album for spot 2' });
+		const search = picker.getByRole('searchbox', { name: 'Search listened albums' });
+		await expect(search).toBeFocused();
+		await search.fill('no matching record');
+		await expect(picker.getByRole('status')).toContainText('No listened albums match');
+		await search.fill('Second Album');
+		await picker.getByRole('button', { name: /Second Album/ }).tap();
+		await expect(picker).toBeHidden();
+		await expect(spot.getByRole('link', { name: /Second Album/ })).toBeVisible();
+		await page.reload();
+		await expect(spot.getByRole('link', { name: /Second Album/ })).toBeVisible();
+	});
+
 	test('holding a row starts a drag and tapping still opens the album', async ({ page, context }) => {
 		const { row, podium, first } = await openAlbums(page);
 		const list = page.getByRole('region', { name: 'Listening history' });

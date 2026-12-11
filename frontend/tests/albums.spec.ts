@@ -170,6 +170,32 @@ test('desktop album actions open directly and restore focus', async ({ page }) =
 	await expect(remove).toBeFocused();
 });
 
+test('moving a listened album to the queue explains the loss and Undo restores the listen', async ({ page }) => {
+	const album = { ...albums[0], comment: 'Keep this note.' };
+	await mockLibrary(page, [album]);
+	await page.route('**/api/sync/albums/push', (route) => route.fulfill({ json: [] }));
+	await page.goto(`/album?id=${album.id}&artist_id=${album.artist_id}`);
+
+	const edit = page.getByRole('button', { name: 'Edit album', exact: true });
+	const form = page.getByRole('dialog', { name: 'Edit album' });
+	await edit.click();
+	await form.getByRole('button', { name: 'Move back to queue…', exact: true }).click();
+	await expect(form.getByRole('status')).toContainText('clears the rating and listening date');
+	await form.getByRole('button', { name: 'Keep in history' }).click();
+	await expect(form.getByRole('radio', { name: '5 stars' })).toBeChecked();
+
+	await form.getByRole('button', { name: 'Move back to queue…', exact: true }).click();
+	await form.getByRole('button', { name: 'Move back to queue', exact: true }).click();
+	const moved = page.getByRole('dialog', { name: 'Moved back to queue' });
+	await expect(moved).toBeVisible();
+	await expect(page.getByText('Keep this note.', { exact: true })).toBeVisible();
+	await moved.getByRole('button', { name: 'Undo move' }).click();
+	await expect(moved).toBeHidden();
+	await edit.click();
+	await expect(form.getByRole('radio', { name: '5 stars' })).toBeChecked();
+	await expect(form.locator('input[name="listenedAt"]')).toHaveValue('2026-01-01');
+});
+
 test.describe('on a touchscreen', () => {
 	test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 700 } });
 

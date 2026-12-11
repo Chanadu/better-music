@@ -12,12 +12,14 @@
 		disabled,
 		dragging,
 		change,
+		onpick,
 	}: {
 		rank: number;
 		item?: PodiumAlbum;
 		disabled: boolean;
 		dragging: boolean;
 		change: (intent: PodiumChange) => void;
+		onpick: (rank: number) => void;
 	} = $props();
 
 	const slot = createDroppable({
@@ -31,6 +33,7 @@
 	});
 	const available = $derived(dragging && !disabled);
 	const targeted = $derived(available && slot.isDropTarget);
+	const coverClass = $derived(rank === 1 ? 'max-w-28 sm:max-w-52 lg:max-w-72' : 'max-w-24 sm:max-w-44 lg:max-w-64');
 </script>
 
 <li
@@ -55,10 +58,7 @@
 			{change}
 			class="group block rounded-lg text-center focus-visible:outline-2 focus-visible:outline-(--bm-accent)"
 		>
-			<div
-				data-podium-cover
-				class={['mx-auto w-full px-1.5 sm:px-3', rank === 1 ? 'max-w-52 lg:max-w-72' : 'max-w-44 lg:max-w-64']}
-			>
+			<div data-podium-cover class={['mx-auto w-full px-1.5 sm:px-3', coverClass]}>
 				<MediaThumbnail variant="card" imageUrl={item.album.cover_url ?? ''} label={item.artist} />
 			</div>
 			<div class="mt-2 mb-2 px-1">
@@ -73,15 +73,18 @@
 			</div>
 		</AlbumPodiumDragLink>
 	{:else}
-		<div
-			class={['mx-auto mb-4 w-full px-1.5 sm:px-3', rank === 1 ? 'max-w-52 lg:max-w-72' : 'max-w-44 lg:max-w-64']}
-		>
-			<div
+		<div class={['mx-auto mb-4 w-full px-1.5 sm:px-3', coverClass]}>
+			<button
+				type="button"
 				data-podium-cover
-				class="grid aspect-square place-items-center rounded-xl border border-dashed border-(--bm-text)/30 bg-(--bm-secondary)/30 text-(--bm-text-muted)"
+				aria-label={`Choose album for spot ${rank}`}
+				aria-haspopup="dialog"
+				class="library-nav-focus grid aspect-square w-full cursor-pointer place-items-center rounded-xl border border-dashed border-(--bm-text)/30 bg-(--bm-secondary)/30 text-(--bm-text-muted) hover:border-(--bm-accent) hover:text-(--bm-primary) disabled:cursor-not-allowed disabled:opacity-60"
+				disabled={disabled || dragging}
+				onclick={() => onpick(rank)}
 			>
 				<Plus size={22} aria-hidden="true" />
-			</div>
+			</button>
 		</div>
 	{/if}
 	<div
@@ -89,7 +92,7 @@
 		class={[
 			'relative isolate pt-2 text-xl font-semibold opacity-[calc(1-var(--album-scroll,0))] before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-bottom-(--album-podium-overlap,7rem) before:-z-10 before:rounded-t-2xl before:bg-linear-to-b before:from-(--bm-secondary) before:to-transparent before:opacity-80 motion-reduce:opacity-(--album-podium-reduced-opacity) sm:text-2xl',
 			'text-center',
-			rank === 1 ? 'h-20 sm:h-24' : 'h-11 sm:h-14',
+			rank === 1 ? 'h-12 sm:h-24' : 'h-7 sm:h-14',
 		]}
 	>
 		<span class="sr-only">Rank </span>{rank}

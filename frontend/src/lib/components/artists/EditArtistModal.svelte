@@ -113,6 +113,7 @@
 	layout={searching ? 'workflow' : 'sheet'}
 	error={searching ? '' : error}
 	{saving}
+	dirty={Boolean(source) && Object.values(changes).some((value) => value !== undefined)}
 	busy={refreshing}
 	canSave={searching ? Boolean(selected) : canSave}
 	onback={searching ? () => (searching = false) : undefined}

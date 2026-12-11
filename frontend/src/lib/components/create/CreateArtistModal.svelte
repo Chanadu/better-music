@@ -68,6 +68,7 @@
 	layout={searching ? 'workflow' : 'sheet'}
 	error={searching ? '' : error}
 	{saving}
+	dirty={Boolean(name || linked)}
 	canSave={searching ? Boolean(selected) : canSave}
 	onback={searching ? () => (searching = false) : undefined}
 	onsave={searching ?

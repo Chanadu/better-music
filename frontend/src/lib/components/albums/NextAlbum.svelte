@@ -24,7 +24,7 @@
 	import type { EntityId } from '$lib/scripts/types';
 	import { persistentStorage } from '$lib/scripts/storage';
 
-	let { compact = false }: { compact?: boolean } = $props();
+	let { compact = false, showAdd = false }: { compact?: boolean; showAdd?: boolean } = $props();
 	const headingId = $props.id();
 	let selectedId = $state<EntityId>();
 	const returnUrl = useReturnUrl();
@@ -89,7 +89,12 @@
 />
 
 <section aria-labelledby={headingId} class="min-w-0">
-	<h2 id={headingId} class={['text-2xl font-semibold', compact ? 'mb-3' : 'mb-4']}>Next up</h2>
+	<div class={['flex flex-wrap items-center justify-between gap-2', compact ? 'mb-3' : 'mb-4']}>
+		<h2 id={headingId} class="text-2xl font-semibold">Next up</h2>
+		{#if showAdd}
+			<CreateFab type="album" inline />
+		{/if}
+	</div>
 
 	{#if album}
 		<div class="grid gap-3">
@@ -150,7 +155,9 @@
 				'Your queue is all caught up.'
 			:	'Add an album to start your queue.'}
 		</p>
-		<CreateFab type="album" inline />
+		{#if !showAdd}
+			<CreateFab type="album" inline />
+		{/if}
 	{/if}
 </section>
 

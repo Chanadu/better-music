@@ -199,6 +199,7 @@
 		{#snippet podiumContent()}
 			<AlbumPodium
 				slots={placement.slots}
+				items={allItems}
 				dragging={dragSource !== null}
 				disabled={placement.disabled}
 				change={placement.change}

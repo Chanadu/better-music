@@ -13,6 +13,7 @@
 		canSave,
 		layout = 'sheet',
 		warm = false,
+		dirty = false,
 		onback,
 		onsave,
 		onclose,
@@ -27,15 +28,25 @@
 		canSave: boolean;
 		layout?: 'sheet' | 'workflow';
 		warm?: boolean;
+		dirty?: boolean;
 		onback?: () => void;
 		onsave: () => void;
 		onclose?: () => void;
 		children: Snippet;
 	} = $props();
 	const titleId = $props.id();
+	const discardTitleId = `${titleId}-discard`;
+	const discardDescriptionId = `${titleId}-discard-description`;
+	let discardDialog = $state<HTMLDialogElement>();
 	const splitMobileWorkflow = $derived(layout === 'workflow' && Boolean(onback));
 	let formContent: HTMLDivElement;
 	let heading: HTMLHeadingElement;
+
+	function requestClose() {
+		if (saving || busy) return;
+		if (dirty) discardDialog?.showModal();
+		else dialog?.close();
+	}
 
 	let previousTitle = '';
 	$effect(() => {
@@ -57,12 +68,13 @@
 	{layout}
 	class={splitMobileWorkflow ? 'max-sm:flex max-sm:flex-col max-sm:overflow-hidden!' : undefined}
 	backdropDisabled={saving || busy}
+	onbackdrop={requestClose}
 	{onclose}
 	oncancel={(event) => {
-		if (onback && !saving && !busy) {
-			event.preventDefault();
-			onback();
-		}
+		event.preventDefault();
+		if (saving || busy) return;
+		if (onback) onback();
+		else requestClose();
 	}}
 >
 	{#if layout === 'sheet'}
@@ -94,7 +106,7 @@
 			class="library-menu-trigger -me-2 shrink-0"
 			aria-label="Close"
 			disabled={saving || busy}
-			onclick={() => dialog?.close()}
+			onclick={requestClose}
 		>
 			<X size={20} aria-hidden="true" />
 		</button>
@@ -139,7 +151,7 @@
 					type="button"
 					class="library-dialog-button hidden bg-(--bm-secondary) hover:brightness-110 sm:inline-flex"
 					disabled={saving || busy}
-					onclick={() => dialog?.close()}>Cancel</button
+					onclick={requestClose}>Cancel</button
 				>
 			{/if}
 			<button
@@ -155,4 +167,25 @@
 			</button>
 		</div>
 	</form>
+</ModalShell>
+
+<ModalShell bind:dialog={discardDialog} labelledBy={discardTitleId} describedBy={discardDescriptionId} class="max-w-sm">
+	<h2 id={discardTitleId} class="text-xl font-semibold">Discard changes?</h2>
+	<p id={discardDescriptionId} class="mt-2 text-sm text-(--bm-text-muted)">Your unsaved changes will be lost.</p>
+	<div class="mt-5 flex flex-wrap justify-end gap-2.5">
+		<form method="dialog">
+			<!-- svelte-ignore a11y_autofocus -->
+			<button class="library-dialog-button bg-(--bm-secondary) hover:brightness-110" autofocus
+				>Keep editing</button
+			>
+		</form>
+		<button
+			type="button"
+			class="library-dialog-button bg-(--bm-danger) text-(--bm-danger-text) hover:brightness-95"
+			onclick={() => {
+				discardDialog?.close();
+				dialog?.close();
+			}}>Discard changes</button
+		>
+	</div>
 </ModalShell>

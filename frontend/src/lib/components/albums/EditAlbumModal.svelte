@@ -13,6 +13,7 @@
 	import FormModalShell from '$lib/components/create/FormModalShell.svelte';
 	import SpotifySearch from '$lib/components/create/SpotifySearch.svelte';
 	import { spotifyApi } from '$lib/scripts/api';
+	import { albumsLibrary } from '$lib/scripts/database';
 	import type { Album, Artist, SpotifyRow as Row, UpdateAlbumRequest } from '$lib/scripts/types';
 
 	let {
@@ -42,7 +43,7 @@
 	let refreshed = $state(false);
 	let saving = $state(false);
 	let refreshing = $state(false);
-	let view = $state<'details' | 'spotify' | 'notes'>('details');
+	let view = $state<'details' | 'spotify' | 'notes' | 'moved'>('details');
 	let marking = $state(false);
 	let noteDraft = $state('');
 	let selected = $state<Row | undefined>();
@@ -55,6 +56,8 @@
 
 	let yearValid = $state(true);
 	let source = $state.raw<Album>();
+	let moved = $state.raw<Album>();
+	let startingListenDate = $state('');
 
 	const changes = $derived({
 		title: title.trim() !== source?.title.trim() ? title.trim() : undefined,
@@ -73,17 +76,25 @@
 				listenedAt || null
 			:	undefined,
 	});
+	const changed = $derived(Object.values(changes).some((value) => value !== undefined));
+	const movingBack = $derived(Boolean(source?.listened && !listened));
+	const dirty = $derived(
+		Boolean(
+			source &&
+			view !== 'moved' &&
+			(marking ?
+				rating !== null || comment !== (source.comment ?? '') || listenedAt !== startingListenDate
+			:	changed),
+		) ||
+			(view === 'notes' && noteDraft !== comment),
+	);
+
 	$effect(() => {
 		if (online.current === false && view === 'spotify') view = 'details';
 	});
 
 	const canSave = $derived(
-		Boolean(source) &&
-			!saving &&
-			!refreshing &&
-			isLibraryName(title) &&
-			(marking || yearValid) &&
-			Object.values(changes).some((value) => value !== undefined),
+		Boolean(source) && !saving && !refreshing && isLibraryName(title) && (marking || yearValid) && changed,
 	);
 
 	function loadAlbum(current: Album | null | undefined) {
@@ -110,6 +121,7 @@
 		refreshed = false;
 		view = 'details';
 		marking = false;
+		moved = undefined;
 		selected = undefined;
 	}
 
@@ -125,7 +137,13 @@
 		listened = true;
 		const date = new Date();
 		listenedAt = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+		startingListenDate = listenedAt;
 		dialog?.showModal();
+	}
+
+	function keepNote() {
+		comment = noteDraft;
+		view = 'details';
 	}
 
 	async function refreshFromSpotify() {
@@ -156,8 +174,15 @@
 			const payload: UpdateAlbumRequest = { artist_id: album.artist_id, ...changes };
 
 			const wasListened = album.listened;
+			const wasMovingBack = movingBack;
 			const artistName = artist.name;
 			const updated = await onsave(payload);
+
+			if (wasMovingBack && !updated.listened) {
+				moved = updated;
+				view = 'moved';
+				return;
+			}
 
 			dialog?.close();
 			if (!wasListened && updated.listened) {
@@ -174,6 +199,21 @@
 			saving = false;
 		}
 	}
+
+	async function undoMove() {
+		if (!source || !moved || saving) return;
+		saving = true;
+		error = '';
+		try {
+			await albumsLibrary.restoreListen(source, moved);
+			dialog?.close();
+			notify({ kind: 'success', title: 'Listen restored' });
+		} catch (e) {
+			error = formatError(e, 'Failed to restore listen');
+		} finally {
+			saving = false;
+		}
+	}
 </script>
 
 <FormModalShell
@@ -182,22 +222,28 @@
 		spotifyId ? 'Change Spotify'
 		:	'Search Spotify'
 	: view === 'notes' ? 'Notes'
+	: view === 'moved' ? 'Moved back to queue'
 	: marking ? 'Mark as listened'
 	: 'Edit album'}
 	saveLabel={view === 'spotify' ? 'Use this album'
 	: view === 'notes' ? 'Done'
+	: view === 'moved' ? 'Done'
 	: marking ?
 		rating === null ?
 			'Save unrated'
 		:	'Save listen'
-	:	'Save changes'}
-	layout={marking && view === 'details' ? 'sheet' : 'workflow'}
-	error={view === 'details' ? error : ''}
+	: movingBack ? 'Move back to queue'
+	: 'Save changes'}
+	layout={(marking && view === 'details') || view === 'moved' ? 'sheet' : 'workflow'}
+	error={view === 'details' || view === 'moved' ? error : ''}
 	{saving}
+	{dirty}
 	busy={refreshing}
-	canSave={view === 'spotify' ? Boolean(selected) : view === 'notes' || canSave}
+	canSave={view === 'spotify' ? Boolean(selected) : view === 'notes' || view === 'moved' || canSave}
 	warm={marking && view === 'details'}
-	onback={view === 'details' ? undefined : () => (view = 'details')}
+	onback={view === 'notes' ? keepNote
+	: view === 'spotify' ? () => (view = 'details')
+	: undefined}
 	onsave={view === 'spotify' ?
 		() => {
 			if (!selected) return;
@@ -208,12 +254,9 @@
 			refreshed = false;
 			view = 'details';
 		}
-	: view === 'notes' ?
-		() => {
-			comment = noteDraft;
-			view = 'details';
-		}
-	:	save}
+	: view === 'notes' ? keepNote
+	: view === 'moved' ? () => dialog?.close()
+	: save}
 	onclose={() => {
 		reset();
 		onclose?.();
@@ -231,6 +274,18 @@
 		</div>
 	{:else if view === 'notes'}
 		<ListeningNotesField bind:value={noteDraft} expanded />
+	{:else if view === 'moved'}
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<p class="text-sm text-(--bm-text-muted)">The album is back in Listen. Its notes were kept.</p>
+			<button
+				type="button"
+				class="library-dialog-button bg-(--bm-secondary) hover:brightness-110"
+				disabled={saving}
+				onclick={undoMove}
+			>
+				Undo move
+			</button>
+		</div>
 	{:else}
 		<div class="grid gap-3.5">
 			<FormRecordPreview title={album.title} artist={artist.name} {coverUrl} />
@@ -254,7 +309,33 @@
 					bind:yearValid
 				/>
 			{/if}
-			<ListenedFields bind:listened bind:listenedAt bind:rating showToggle={!marking} />
+			<ListenedFields bind:listened bind:listenedAt bind:rating showToggle={!marking && !source?.listened} />
+			{#if !marking && source?.listened}
+				<div class="grid gap-2 border-t border-(--bm-border) pt-3">
+					{#if movingBack}
+						<p role="status" class="text-sm text-(--bm-text-muted)">
+							Saving the move clears the rating and listening date. Your notes stay with the album.
+						</p>
+						<button
+							type="button"
+							class="library-dialog-button justify-self-start bg-(--bm-secondary) hover:brightness-110"
+							disabled={saving}
+							onclick={() => (listened = true)}
+						>
+							Keep in history
+						</button>
+					{:else}
+						<button
+							type="button"
+							class="library-dialog-button justify-self-start bg-(--bm-secondary) hover:brightness-110"
+							disabled={saving}
+							onclick={() => (listened = false)}
+						>
+							Move back to queue…
+						</button>
+					{/if}
+				</div>
+			{/if}
 			{#if marking}
 				<button
 					type="button"

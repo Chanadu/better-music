@@ -82,6 +82,36 @@ test('an empty Home can create an artist while preserving the first album draft'
 	await expect(nextUp.getByRole('link', { name: 'View First record' })).toBeVisible();
 });
 
+test('populated Home offers album capture and protects a draft from dismissal', async ({ page }) => {
+	await mockLibrary(page, queueAlbums.slice(0, 1));
+	await page.goto('/');
+	const nextUp = page.getByRole('region', { name: 'Next up' });
+	const add = nextUp.getByRole('button', { name: 'Add album', exact: true });
+	await expect(nextUp.getByRole('link', { name: 'View First Album' })).toBeVisible();
+	await add.click();
+
+	const form = page.getByRole('dialog', { name: 'Add album' });
+	const title = form.getByRole('textbox', { name: 'Album title' });
+	const discard = page.getByRole('dialog', { name: 'Discard changes?' });
+	await title.fill('Draft album');
+	await page.keyboard.press('Escape');
+	await expect(discard.getByRole('button', { name: 'Keep editing' })).toBeFocused();
+	await discard.getByRole('button', { name: 'Keep editing' }).click();
+	await expect(title).toHaveValue('Draft album');
+
+	await page.mouse.click(4, 4);
+	await expect(discard).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(title).toHaveValue('Draft album');
+
+	await form.getByRole('button', { name: 'Close' }).click();
+	await discard.getByRole('button', { name: 'Discard changes' }).click();
+	await expect(form).toBeHidden();
+	await page.setViewportSize({ width: 390, height: 844 });
+	await add.click();
+	await expect(title).toHaveValue('');
+});
+
 test('library search ranks matches offline and restores the selected sort', async ({ page, context }) => {
 	await openAlbums(page, [
 		...albums,

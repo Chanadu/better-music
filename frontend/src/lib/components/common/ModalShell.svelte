@@ -10,6 +10,7 @@
 		backdropDisabled = false,
 		onclose,
 		oncancel,
+		onbackdrop,
 		children,
 	}: {
 		dialog?: HTMLDialogElement;
@@ -20,6 +21,7 @@
 		backdropDisabled?: boolean;
 		onclose?: (event: Event) => void;
 		oncancel?: (event: Event) => void;
+		onbackdrop?: () => void;
 		children: Snippet;
 	} = $props();
 </script>
@@ -39,7 +41,15 @@
 	}}
 >
 	{#if !backdropDisabled}
-		<form method="dialog" class="absolute inset-0">
+		<form
+			method="dialog"
+			class="absolute inset-0"
+			onsubmit={(event) => {
+				if (!onbackdrop) return;
+				event.preventDefault();
+				onbackdrop();
+			}}
+		>
 			<button class="size-full" tabindex="-1" aria-hidden="true"></button>
 		</form>
 	{/if}
