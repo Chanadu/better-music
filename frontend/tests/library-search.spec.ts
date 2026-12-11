@@ -66,8 +66,14 @@ test('an empty Home can create an artist while preserving the first album draft'
 
 	const nextUp = page.getByRole('region', { name: 'Home', exact: true }).getByRole('region', { name: 'Next up' });
 	await expect(nextUp.getByText('Add an album to start your queue.')).toBeVisible();
-	await nextUp.getByRole('button', { name: 'Add album' }).click();
+	await expect(nextUp.getByRole('button', { name: 'Add album' })).toHaveCount(0);
+	const add = page.getByRole('button', { name: 'Create album', exact: true });
+	const dock = page.getByRole('navigation', { name: 'Library', exact: true });
+	const fab = await bounds(add);
+	expect(fab.y + fab.height).toBeLessThan((await bounds(dock)).y);
+	await add.click();
 	const addAlbum = page.getByRole('dialog', { name: 'Add album' });
+	await expect(addAlbum.getByRole('switch', { name: 'Listened' })).not.toBeChecked();
 	await addAlbum.getByRole('textbox', { name: 'Album title' }).fill('First record');
 	await addAlbum.getByRole('button', { name: 'Create artist' }).click();
 
@@ -86,13 +92,18 @@ test('populated Home offers album capture and protects a draft from dismissal', 
 	await mockLibrary(page, queueAlbums.slice(0, 1));
 	await page.goto('/');
 	const nextUp = page.getByRole('region', { name: 'Next up' });
-	const add = nextUp.getByRole('button', { name: 'Add album', exact: true });
+	const add = page.getByRole('button', { name: 'Create album', exact: true });
 	await expect(nextUp.getByRole('link', { name: 'View First Album' })).toBeVisible();
+	await expect(nextUp.getByRole('button', { name: 'Add album' })).toHaveCount(0);
 	await add.click();
 
 	const form = page.getByRole('dialog', { name: 'Add album' });
 	const title = form.getByRole('textbox', { name: 'Album title' });
+	const listened = form.getByRole('switch', { name: 'Listened' });
 	const discard = page.getByRole('dialog', { name: 'Discard changes?' });
+	await expect(listened).not.toBeChecked();
+	await listened.press('Space');
+	await expect(listened).toBeChecked();
 	await title.fill('Draft album');
 	await page.keyboard.press('Escape');
 	await expect(discard.getByRole('button', { name: 'Keep editing' })).toBeFocused();
@@ -110,6 +121,7 @@ test('populated Home offers album capture and protects a draft from dismissal', 
 	await page.setViewportSize({ width: 390, height: 844 });
 	await add.click();
 	await expect(title).toHaveValue('');
+	await expect(listened).not.toBeChecked();
 });
 
 test('library search ranks matches offline and restores the selected sort', async ({ page, context }) => {

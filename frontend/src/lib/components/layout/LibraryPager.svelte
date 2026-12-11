@@ -171,6 +171,8 @@
 
 {#if selectedHref === '/artists'}
 	<CreateFab type="artist" />
+{:else if selectedHref === '/'}
+	<CreateFab type="album" />
 {:else if showAlbumCreate}
 	<CreateFab type="album" />
 {/if}

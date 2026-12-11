@@ -6,7 +6,7 @@
 <div class="mx-auto max-w-6xl space-y-5 bg-(--bm-canvas) py-4 text-(--bm-text) lg:space-y-7 lg:py-6">
 	<h1 class="sr-only">Home</h1>
 	<div class="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:gap-8">
-		<NextAlbum showAdd />
+		<NextAlbum showEmptyAdd={false} />
 		<RecentAlbums mode="listened" />
 	</div>
 
