@@ -25,6 +25,7 @@ test('an offline album edit survives reload and syncs exactly once', async ({ pa
 	await addArtist.getByRole('button', { name: 'Create artist' }).click();
 	await addAlbum.getByRole('button', { name: 'Add album' }).click();
 	await nextUp.getByRole('link', { name: `View ${originalTitle}`, exact: true }).click();
+	await expect(page).toHaveURL((url) => url.pathname === '/album');
 	await expect(page.getByRole('heading', { name: originalTitle })).toBeVisible();
 	const albumID = new URL(page.url()).searchParams.get('id');
 	expect(albumID).toBeTruthy();
