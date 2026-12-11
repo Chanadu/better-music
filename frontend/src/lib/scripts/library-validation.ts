@@ -4,8 +4,8 @@ export function isLibraryName(value: unknown): value is string {
 	return name.length > 0 && name.length <= 4096;
 }
 
-export function isAlbumRating(value: unknown): value is number {
-	return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 10;
+export function isAlbumRating(value: unknown, maximum: 5 | 10 = 5): value is number {
+	return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= maximum;
 }
 
 export function isAlbumYear(value: unknown): value is number {

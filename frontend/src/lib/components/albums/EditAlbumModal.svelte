@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { changedOptionalText } from '$lib/scripts/library-edit';
 	import { isLibraryName } from '$lib/scripts/library-validation';
 	import { getLibraryNotice } from '$lib/scripts/library-notice';
 	import { online } from 'svelte/reactivity/window';
@@ -57,14 +58,14 @@
 
 	const changes = $derived({
 		title: title.trim() !== source?.title.trim() ? title.trim() : undefined,
-		cover_url: coverUrl.trim() !== (source?.cover_url?.trim() ?? '') ? coverUrl.trim() || null : undefined,
-		spotify_id: spotifyId.trim() !== (source?.spotify_id?.trim() ?? '') ? spotifyId.trim() || null : undefined,
+		cover_url: changedOptionalText(coverUrl, source?.cover_url),
+		spotify_id: changedOptionalText(spotifyId, source?.spotify_id),
 		year:
 			year !== (source?.year?.toString() ?? '') ?
 				year ? Number(year)
 				:	null
 			:	undefined,
-		comment: comment.trim() !== (source?.comment?.trim() ?? '') ? comment.trim() || null : undefined,
+		comment: changedOptionalText(comment, source?.comment),
 		listened: listened !== source?.listened ? listened : undefined,
 		rating: listened && (!source?.listened || rating !== (source.rating ?? null)) ? rating : undefined,
 		listened_at:

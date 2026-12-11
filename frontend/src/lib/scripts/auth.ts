@@ -92,19 +92,6 @@ const invalidateSession = () => {
 	notifySession();
 };
 
-export const canChangeAccount = async () => {
-	const userId = getCurrentUserId();
-	const checkSession = sessionGuard();
-	if (userId === null || !navigator.locks) return false;
-
-	const { hasUnsyncedChanges } = await import('./database');
-	if (await hasUnsyncedChanges(userId)) return false;
-
-	const locks = await navigator.locks.query();
-	checkSession();
-	return ![...(locks.held ?? []), ...(locks.pending ?? [])].some((lock) => lock.name === requestLock(userId));
-};
-
 async function withLifecycle<T>(action: () => Promise<T>, requireSynced = true): Promise<T> {
 	if (!navigator.locks) throw new Error('This browser does not support safe account changes.');
 	const check = sessionGuard();

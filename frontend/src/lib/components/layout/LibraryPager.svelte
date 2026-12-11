@@ -20,9 +20,12 @@
 		onpreview: (href: TabHref | undefined) => void;
 	} = $props();
 
-	let index = $derived(tabIndex(page.url.pathname));
-	let selectedIndex = $state(untrack(() => Math.max(0, index)));
+	const routeIndex = $derived(tabIndex(page.url.pathname));
+	const startIndex = untrack(() => Math.max(0, routeIndex));
+	let selectedIndex = $state(startIndex);
+	let dragIndex = $state<number>();
 	const selectedHref = $derived(destinations[selectedIndex]?.href);
+	const previewHref = $derived(destinations[dragIndex ?? selectedIndex]?.href);
 	const showAlbumCreate = $derived(
 		(selectedHref === '/albums' || selectedHref === '/listen') &&
 			(!$database ||
@@ -31,10 +34,9 @@
 	let api = $state<EmblaCarouselType>();
 	let gesture: 'idle' | 'dragging' | 'settling' = 'idle';
 	let navigation: { target: number } | undefined;
-	let lastPreview: TabHref | undefined;
 
 	const options: EmblaOptionsType = {
-		startIndex: untrack(() => Math.max(0, index)),
+		startIndex,
 		loop: false,
 		align: 'start',
 		slidesToScroll: 1,
@@ -56,33 +58,22 @@
 	};
 	const config = { options, plugins: [] };
 
-	function markSwipe() {
-		gesture = 'dragging';
-	}
-
-	function previewTab(tab: number) {
-		const href = destinations[tab]?.href;
-
-		if (href === lastPreview) return;
-
-		lastPreview = href;
-		onpreview(href);
-	}
-
 	function followSwipe(instance: EmblaCarouselType) {
 		if (gesture !== 'dragging') return;
 
-		const nearest = Math.round(instance.scrollProgress() * (destinations.length - 1));
-		previewTab(Math.max(0, Math.min(destinations.length - 1, nearest)));
+		const lastIndex = destinations.length - 1;
+		const nearest = Math.round(instance.scrollProgress() * lastIndex);
+		dragIndex = Math.max(0, Math.min(lastIndex, nearest));
 	}
 
 	function finishSwipe(instance: EmblaCarouselType) {
 		if (gesture !== 'dragging') return;
 
 		selectedIndex = instance.selectedScrollSnap();
-		previewTab(selectedIndex);
+		dragIndex = undefined;
 		gesture = 'settling';
 
+		// A swipe released on a snap may finish without a settle event.
 		if (Math.abs(instance.scrollProgress() - instance.scrollSnapList()[selectedIndex]) < 0.00001) {
 			void commitSelection(instance);
 		}
@@ -93,7 +84,7 @@
 		gesture = 'idle';
 		const target = selectedIndex;
 
-		if (target === navigation?.target || (!navigation && target === index)) return;
+		if (target === (navigation?.target ?? routeIndex)) return;
 		const request = { target };
 
 		navigation = request;
@@ -106,66 +97,64 @@
 			if (navigation === request) {
 				navigation = undefined;
 
-				if (gesture === 'idle' && index >= 0 && selectedIndex !== index) syncToRoute(instance, index);
+				if (gesture === 'idle' && routeIndex >= 0 && selectedIndex !== routeIndex)
+					syncToRoute(instance, routeIndex);
 			}
 		}
 	}
 
 	function initialize(event: CustomEvent<EmblaCarouselType>) {
 		api = event.detail;
-		api.on('pointerDown', markSwipe)
+		api.on('pointerDown', () => (gesture = 'dragging'))
 			.on('scroll', followSwipe)
 			.on('pointerUp', finishSwipe)
 			.on('settle', commitSelection)
 			.on('reInit', syncAfterResize);
 	}
 
-	function syncToRoute(instance: EmblaCarouselType, current: number) {
+	function positionTab(instance: EmblaCarouselType, tab: number) {
+		selectedIndex = tab;
+		if (instance.selectedScrollSnap() !== tab) instance.scrollTo(tab, true);
+	}
+
+	function syncToRoute(instance: EmblaCarouselType | undefined, tab: number) {
 		gesture = 'idle';
-		selectedIndex = current;
-
-		previewTab(current);
-
-		if (instance.selectedScrollSnap() !== current) {
-			instance.scrollTo(current, true);
-		}
+		dragIndex = undefined;
+		if (instance && tab >= 0) positionTab(instance, tab);
 	}
 
 	function syncAfterResize(instance: EmblaCarouselType) {
-		if (index < 0) return;
+		if (routeIndex < 0) return;
 
-		const commit = gesture === 'settling';
-
-		syncToRoute(instance, navigation || commit ? selectedIndex : index);
-		if (commit) {
-			gesture = 'settling';
-
+		if (gesture === 'settling') {
+			positionTab(instance, selectedIndex);
 			void commitSelection(instance);
+		} else {
+			syncToRoute(instance, navigation ? selectedIndex : routeIndex);
 		}
 	}
 
 	beforeNavigate(({ type, to }) => {
-		if (type !== 'goto') {
-			navigation = undefined;
-			gesture = 'idle';
+		if (type === 'goto') return;
 
-			const target = tabIndex(to?.url.pathname ?? '');
-			if (api && target >= 0) syncToRoute(api, target);
-		}
+		navigation = undefined;
+		syncToRoute(api, tabIndex(to?.url.pathname ?? ''));
 	});
 
 	$effect(() => {
-		const current = index;
-
+		const current = routeIndex;
 		if (!api || current < 0 || navigation || gesture !== 'idle') return;
 
 		syncToRoute(api, current);
 	});
 
+	$effect(() => {
+		onpreview(previewHref);
+	});
 	$effect(() => () => onpreview(undefined));
 </script>
 
-<svelte:head><title>{destinations[index]?.label ?? 'Better Music'} · Better Music</title></svelte:head>
+<svelte:head><title>{destinations[routeIndex]?.label ?? 'Better Music'} · Better Music</title></svelte:head>
 
 <div
 	data-library-pager

@@ -190,6 +190,7 @@ function schema(kind: Kind) {
 			title: { type: 'string' },
 			year: { type: ['integer', 'null'], minimum: -2147483648, maximum: 2147483647 },
 			listened: { type: 'boolean' },
+			// Keep this schema compatible with existing offline libraries.
 			rating: { type: ['integer', 'null'], minimum: 1, maximum: 10 },
 			comment: nullableString,
 			listened_at: nullableString,
@@ -532,12 +533,6 @@ export const refreshDatabaseSafely = async () => {
 	}
 };
 
-export const hasUnsyncedChanges = async (userId: string) => {
-	if (userId !== getCurrentUserId()) return true;
-
-	return withAccountLibraryLock(userId, async (pending) => pending);
-};
-
 export async function withAccountLibraryLock<T>(userId: string, action: (pending: boolean) => Promise<T>): Promise<T> {
 	if (userId !== getCurrentUserId()) throw new Error('Account changed');
 	const ctx = await openLibrary();
@@ -661,8 +656,8 @@ function albumFields(old: Album | null, payload: CreateAlbumRequest | UpdateAlbu
 
 	if (old && old.artist_id !== data.artist_id) throw new Error('Cannot change the album artist');
 
-	if (data.rating != null && !isAlbumRating(data.rating))
-		throw new Error('Rating must be between 1 and 10');
+	const rating = data.listened ? (data.rating ?? null) : null;
+	if (rating !== null && !isAlbumRating(rating)) throw new Error('Rating must be between 1 and 5');
 	if (data.year != null && !isAlbumYear(data.year))
 		throw new Error('Invalid release year');
 	if (data.listened_at != null && !Number.isFinite(Date.parse(data.listened_at)))
@@ -675,7 +670,7 @@ function albumFields(old: Album | null, payload: CreateAlbumRequest | UpdateAlbu
 		year: data.year ?? null,
 		comment: data.comment ?? null,
 		listened: data.listened ?? false,
-		rating: data.listened ? (data.rating ?? null) : null,
+		rating,
 		listened_at: data.listened ? (data.listened_at ?? null) : null,
 		edited_at: new Date().toISOString(),
 		_deleted: false,

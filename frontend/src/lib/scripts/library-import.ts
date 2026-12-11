@@ -41,6 +41,7 @@ export function parseLibraryImport(text: string): ImportedLibrary {
 		fail('Choose a Better Music JSON export (format version 1, 2, or 3).');
 	}
 	const legacy = version === 1 || version === 2;
+	const maximumRating = legacy ? 10 : 5;
 
 	const library = object(root.library);
 
@@ -144,8 +145,8 @@ export function parseLibraryImport(text: string): ImportedLibrary {
 		}
 
 		const rating = row.rating;
-		if (rating != null && (!isAlbumRating(rating) || (!legacy && rating > 5))) {
-			fail(`Ratings in format version ${version} must be integers from 1 to ${legacy ? 10 : 5}.`);
+		if (rating != null && !isAlbumRating(rating, maximumRating)) {
+			fail(`Ratings in format version ${version} must be integers from 1 to ${maximumRating}.`);
 		}
 
 		if (row.year != null && !isAlbumYear(row.year)) {

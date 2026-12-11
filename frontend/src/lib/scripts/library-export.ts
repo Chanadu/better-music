@@ -39,7 +39,7 @@ type LibraryExportV3 = {
 };
 
 function buildLibraryExport(source: LibraryExportSource, exportedAt: Date): LibraryExportV3 {
-	if (source.albums.some(({ rating }) => rating != null && (!isAlbumRating(rating) || rating > 5))) {
+	if (source.albums.some(({ rating }) => rating != null && !isAlbumRating(rating))) {
 		throw new Error('Some ratings are outside the five-star scale. Finish the ratings migration before exporting.');
 	}
 

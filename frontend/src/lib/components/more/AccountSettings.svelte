@@ -6,23 +6,26 @@
 	import SettingSection from './SettingSection.svelte';
 	import { LockKeyhole, LogOut, Mail, Trash2 } from '@lucide/svelte';
 	import { accountApi } from '$lib/scripts/api';
-	import { canChangeAccount, logout } from '$lib/scripts/auth';
-	import { syncStatus } from '$lib/scripts/database';
+	import { logout } from '$lib/scripts/auth';
+	import { pendingRecords, storageProblem, syncStatus } from '$lib/scripts/database';
 
 	let accountEmail = $state('');
 	let loadError = $state('');
 	let actionDialog = $state<AccountActionDialog>();
 	let logoutError = $state('');
 	let loggingOut = $state(false);
-	let actionsAllowed = $state(false);
-	let actionsDisabled = $derived(!accountEmail || online.current !== true || !actionsAllowed);
+	let actionsDisabled = $derived(
+		!accountEmail ||
+			online.current !== true ||
+			!navigator.locks ||
+			Boolean($storageProblem) ||
+			$syncStatus.state === 'connecting' ||
+			$pendingRecords.length > 0,
+	);
 	let logoutDisabled = $derived(actionsDisabled || loggingOut);
-
-	const checkAccountActions = () => canChangeAccount().catch(() => false);
 
 	onMount(() => {
 		let mounted = true;
-		let checking = false;
 		let loadingAccount = false;
 		let lastSync: number | null = null;
 
@@ -43,34 +46,17 @@
 			}
 		};
 
-		const checkActions = async () => {
-			if (checking) return;
-
-			checking = true;
-			try {
-				const allowed = await checkAccountActions();
-				if (mounted) actionsAllowed = allowed;
-			} finally {
-				checking = false;
-			}
-		};
-
 		void loadAccount();
 
 		const unsubscribe = syncStatus.subscribe(({ lastSyncedAt }) => {
-			void checkActions();
-
 			if (lastSyncedAt !== null && lastSyncedAt !== lastSync) {
 				lastSync = lastSyncedAt;
 				void loadAccount();
 			}
 		});
 
-		const timer = setInterval(() => void checkActions(), 500);
-
 		return () => {
 			mounted = false;
-			clearInterval(timer);
 			unsubscribe();
 		};
 	});
@@ -84,9 +70,7 @@
 			await logout();
 			location.assign('/login');
 		} catch (error) {
-			actionsAllowed = await checkAccountActions();
-
-			if (actionsAllowed) logoutError = error instanceof Error ? error.message : 'Could not sign out. Try again.';
+			logoutError = error instanceof Error ? error.message : 'Could not sign out. Try again.';
 		} finally {
 			loggingOut = false;
 		}

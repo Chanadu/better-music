@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { changedOptionalText } from '$lib/scripts/library-edit';
 	import { isLibraryName } from '$lib/scripts/library-validation';
 	import { online } from 'svelte/reactivity/window';
 	import ManualArtistForm from '$lib/components/create/ManualArtistForm.svelte';
@@ -32,8 +33,8 @@
 
 	const changes = $derived({
 		name: name.trim() !== source?.name.trim() ? name.trim() : undefined,
-		cover_url: coverUrl.trim() !== (source?.cover_url?.trim() ?? '') ? coverUrl.trim() || null : undefined,
-		spotify_id: spotifyId.trim() !== (source?.spotify_id?.trim() ?? '') ? spotifyId.trim() || null : undefined,
+		cover_url: changedOptionalText(coverUrl, source?.cover_url),
+		spotify_id: changedOptionalText(spotifyId, source?.spotify_id),
 	});
 	$effect(() => {
 		if (online.current === false) searching = false;
