@@ -1,0 +1,36 @@
+{
+  "buildPath": "comp",
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "frontend/src/lib/components/common/SearchBar.svelte"
+        ],
+        "createdAt": "2026-12-10T21:05:15.122Z",
+        "reason": "Agent review: this search field has a transparent bottom border at rest. The Slate Glacier accent appears only while the input has focus and provides a visible focus indicator."
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "frontend/src/lib/components/more/ListeningPeriodControl.svelte"
+        ],
+        "createdAt": "2026-12-10T21:52:14.703Z",
+        "reason": "Agent review: the two-pixel bottom border marks the selected desktop listening period and remains transparent on unselected buttons."
+      },
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "frontend/src/lib/components/common/LibraryControlTray.svelte"
+        ],
+        "createdAt": "2026-12-10T21:52:14.968Z",
+        "reason": "Agent review: the two-pixel bottom border is transparent at rest and provides a visible focus-within cue while a tray control has focus."
+      }
+    ]
+  }
+}

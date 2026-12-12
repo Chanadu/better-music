@@ -117,7 +117,7 @@ From the repository root:
 
 ```bash
 cd frontend
-npm install
+npm ci
 cd ..
 just dev
 ```
@@ -191,8 +191,11 @@ npm run format:check     # Formatting checks
 ```
 
 Run `npx playwright install chromium` once from `frontend/`, then run `npm run test:e2e`.
-The suite starts its own Vite server and tests the real Albums page with mocked API responses.
+The suite builds the frontend and runs it in a Vite preview server with mocked API responses.
 Playwright writes traces for failed tests under `frontend/test-results/`.
+
+The visual tests compare Home, Albums, Artists, Listen, and More against phone and desktop Chromium screenshots on Linux.
+After an intentional visual change, run `npm run test:e2e -- library-visual.spec.ts --update-snapshots` on Linux and review the changed PNGs.
 
 The API proxy is configured for the development server. To use a production build with the backend, serve both through a reverse proxy as described below.
 
@@ -246,7 +249,7 @@ The client uses the RxDB-backed library, which starts empty before import. Libra
 
 ## Self-hosting
 
-Build the frontend with `npm run build` in `frontend/` and the backend with `go build -o build/better-music-backend .` in `backend/`. Run the backend with `backend/` as its working directory and provide its environment configuration and database access.
+Run `npm ci` and `npm run build` in `frontend/`. Build the backend with `go build -mod=readonly -o build/better-music-backend .` in `backend/`. Run the backend with `backend/` as its working directory and provide its environment configuration and database access.
 
 Serve `frontend/build/` with a web server, proxy `/api/*` to the backend, and fall back to `200.html` for client-side routes. Use HTTPS for browser synchronization outside localhost.
 
@@ -257,12 +260,12 @@ The files in [`deploy/`](deploy/) are Raspberry Pi examples and need adjustment 
 
 - Paths and the systemd user assume `/home/pi/better-music` and user `pi`.
 - The Caddyfile listens on `:8081`, serves `frontend/build`, and falls back to `200.html` for frontend routes. Configure HTTPS for your hostname.
-- The systemd unit runs `go run .`, even though the deployment script builds a binary. Update `ExecStart` to use the built binary if that is how you intend to run the service.
-- `deploy.sh` resets the checkout to `origin/main`, installs dependencies, rebuilds, and restarts services. It overwrites local tracked changes.
+- The systemd unit runs the binary at `backend/build/better-music-backend`.
+- Update the checkout at `APP_DIR` to the version you intend to deploy. `deploy.sh` builds that checkout using the committed dependency files, restarts the backend, and reloads Caddy.
 
 </details>
 
-Keep regular PostgreSQL backups for the server library. The in-app JSON export is a readable library snapshot, including pending local edits, but it does not include account credentials or a database restore mechanism.
+Keep [regular PostgreSQL backups](deploy/BACKUPS.md) for the server library. The in-app JSON export is a readable library snapshot, including pending local edits, but it does not include account credentials or a database restore mechanism.
 
 ## Roadmap
 
@@ -275,10 +278,9 @@ Remaining migration order
 1. Integrate Wails and get the current frontend working on one desktop platform.
 2. Finish Wails packaging and verify the packaged app on the target platforms.
 3. Redesign the UI with Flowbite Svelte and Lucide. Use Flowbite Toast for brief confirmations such as “Listen saved” and keep save errors with Retry inline.
-4. Once the redesign settles, add Playwright screenshots for mobile and desktop and a test for the Mark as listened flow.
 
 Use Fuse.js during the redesign for typo-tolerant offline search on Albums, Artists, and Listen.
-Use AutoAnimate for Listen queue transitions and PhotoSwipe to open and zoom album covers.
+Listen queue rows use Svelte transitions for additions and removals, including when a listen is saved from Next up. The rows update immediately when reduced motion is enabled.
 
 More features:
 
