@@ -19,7 +19,8 @@ test('the first download keeps library views from presenting an empty library', 
 		await expect(page.getByText('Nothing in your queue')).toHaveCount(0);
 		await page.getByRole('link', { name: 'Library data', exact: true }).click();
 		await expect(page).toHaveURL(/\/more#more-library-data$/);
-		await expect(page.getByText('Statistics will appear after your library downloads.')).toBeVisible();
+		const sync = page.getByRole('region', { name: 'Library sync' });
+		await expect(sync.getByRole('status')).toHaveText('Downloading library…');
 		await expect(page.getByText('Current queue', { exact: true })).toHaveCount(0);
 	} finally {
 		download.resolve();

@@ -46,16 +46,14 @@
 </script>
 
 <section aria-label="Your library">
-	{#if $needsInitialLibrarySync}
-		<p class="py-5 text-sm text-(--more-muted)">Statistics will appear after your library downloads.</p>
-	{:else if !$database}
+	{#if !$needsInitialLibrarySync && !$database}
 		<p class="min-h-48 py-5 text-sm text-(--more-muted)" role="status">Loading library stats…</p>
-	{:else}
+	{:else if !$needsInitialLibrarySync}
 		<div>
 			<ListeningPeriodControl bind:period={() => timeFilter, selectPeriod}>
-				<h3 id="rating-distribution-heading" class="pe-28 text-sm font-semibold sm:text-base lg:pe-0">
+				<h2 id="rating-distribution-heading" class="pe-28 text-sm font-semibold sm:text-base lg:pe-0">
 					Rating distribution
-				</h3>
+				</h2>
 			</ListeningPeriodControl>
 			{#if stats.distribution.some(({ count }) => count > 0)}
 				<RatingDistributionChart distribution={stats.distribution} period={timeFilter} />
@@ -66,8 +64,7 @@
 			{/if}
 		</div>
 
-		<p class="mt-6 text-sm text-(--more-muted)">Period filters listens, artists, and ratings.</p>
-		<dl class="mt-3 grid grid-cols-2 gap-2.5 tabular-nums sm:gap-4 lg:mt-9">
+		<dl class="mt-6 grid grid-cols-2 gap-2.5 tabular-nums sm:gap-4 lg:mt-9">
 			{#each [{ label: 'Albums listened', value: stats.listened, icon: Headphones, tone: 'text-(--more-primary)' }, { label: 'Artists', value: stats.artists, icon: Users, tone: 'text-(--more-stat-artists)' }, { label: 'Current queue', value: stats.queued, icon: ListMusic, tone: 'text-(--more-stat-queue)' }, { label: 'Average rating', value: stats.averageRating?.toFixed(1), icon: Star, tone: 'text-(--more-stat-rating)', unit: '/5' }] as { label, value, icon: Icon, tone, unit } (label)}
 				<div class={['library-stat-card bg-(--more-button-bg)/55', tone]}>
 					<dt
