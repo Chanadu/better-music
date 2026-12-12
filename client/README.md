@@ -1,81 +1,38 @@
-# Better Music Wails client
+# Better Music clients
 
-The first Wails client opens a running Better Music instance in a native window. It uses the deployment's HTTPS origin for both the UI and the API.
+## Linux
 
-## Run on Linux
+Install the [Wails v3 Linux dependencies](https://wails.io/quick-start/installation/) and run `wails3 doctor`. For the bundled build, install GTK4, WebKitGTK 6.0, and `rsync`, and enable CGO.
 
-Install the [Wails v3 Linux dependencies](https://wails.io/quick-start/installation/) and run `wails3 doctor`.
-
-From the repository root, replace the example URL with your Better Music deployment:
-
-```sh
-cd client
-go run . -server https://music.example.com
-```
-
-For local development, start the backend and frontend with `just dev` at the repository root. Then run `go run .` from `client/` to open `http://localhost:5173`.
-
-## Run the bundled client on Linux
-
-This mode requires GTK4, WebKitGTK 6.0, and CGO. From the repository root:
+Build and launch from the repo root. Replace the example URL with your server’s HTTPS origin.
 
 ```sh
 just build-client
 ./client/better-music -bundled -server https://music.example.com
 ```
 
-To build without `just`:
+The bundled app serves its embedded UI at `https://localhost:43179` and forwards `/api/` to your server. Keep that port available so the webview can reuse the same storage across launches. Sign in online once to load the library. Sync pending changes or export them before switching to another server.
 
-```sh
-npm --prefix frontend ci
-npm --prefix frontend run build -- --mode wails
-mkdir -p client/ui
-rsync -a --delete frontend/build/ client/ui/
-cd client
-go build -tags bundle -o better-music .
-./better-music -bundled -server https://music.example.com
-```
+To open a running instance directly in the webview, run `go run . -server https://music.example.com` from `client/`. For local development, start the servers with `just dev` at the repo root, then run `go run .` from `client/`.
 
-Replace the example URL with the HTTPS origin of your deployed Better Music instance. The app serves its embedded UI at `https://localhost:43179` and forwards `/api/` to that deployment. The listener binds to loopback, and the webview trusts the generated certificate for localhost for that launch. Leave port 43179 available so the webview can find the same local library and session on every launch.
+### Arch Linux and CachyOS
 
-Sign in once while online to populate the bundled client's separate local library. Then try making an edit with the Pi unreachable, quitting and relaunching, and confirming the edit syncs when the Pi is reachable again. The bundled profile is tied to the first deployment it connects to. Export any pending edits before changing profiles.
-
-## Install on Arch Linux or CachyOS
-
-Run `just package-client-arch` from the repository root on x86-64 Arch Linux or CachyOS. The build uses `makepkg` and the tools in `base-devel`. Install the generated package:
+On x86-64, install `base-devel` and the build dependencies above, then run `just package-client-arch` at the repo root. Install the package with `pacman`.
 
 ```sh
 sudo pacman -U client/packages/better-music-0.0.1-1-x86_64.pkg.tar.zst
 ```
 
-Open **Better Music** from your application menu or run `better-music` in a terminal. The launcher defaults to the project's Pi deployment. To use a different Better Music deployment, set `BETTER_MUSIC_SERVER` to its HTTPS origin before the first launch.
+The launcher defaults to the project’s Raspberry Pi deployment. Set `BETTER_MUSIC_SERVER` to your server’s HTTPS origin before the first launch.
 
-GTK4 uses the installed desktop entry to display the Better Music icon in the taskbar. The Arch package installs that entry and the icon.
+## iPhone preview
 
-## Verify hosted mode
+The [iOS preview release](https://github.com/Chanadu/better-music/releases/tag/ios-preview) contains `Better-Music.ipa`. The [iOS build workflow](../.github/workflows/ios-ipa.yml) also uploads it in the `Better-Music-iOS` artifact.
 
-Sign in with a test account. Check that the library loads, then quit and reopen the app to check session persistence. Offline startup in hosted mode depends on the site's service worker and the webview's cache.
+Connect LocalDevVPN and import the IPA into SideStore. When installation finishes, disconnect the VPN. The preview connects to the project’s Raspberry Pi deployment. Sign in online to load your library. If you’re upgrading from the hosted IPA, sync pending edits before upgrading because the bundled client uses separate webview storage.
 
-To build a Linux executable from `client/`, run `go build -o /tmp/better-music-wails .` and launch it with the same `-server` argument.
+To update from an iOS Shortcut, connect LocalDevVPN, wait five seconds, then open this URL. Complete the installation in SideStore.
 
-## Install the iPhone client with SideStore
-
-On GitHub, open **Actions → Better Music iOS IPA → Run workflow**. After the build succeeds, download the **Better-Music-iOS** artifact and extract `Better-Music.ipa` from it.
-
-With LocalDevVPN connected, import the IPA into SideStore on the iPhone. SideStore signs it with your Apple Account. Disconnect LocalDevVPN after installation.
-
-The IPA embeds the Better Music frontend and forwards API requests to the Pi. After upgrading from the hosted IPA, sign in while online so the bundled client can populate its local library. Its local HTTPS origin has separate webview storage. Sync any pending edits in the hosted version before upgrading.
-
-### Update with Shortcuts
-
-Successful builds on `main` publish the IPA to the [iOS preview release](https://github.com/Chanadu/better-music/releases/tag/ios-preview). Once the first build publishes it, create a shortcut named **Update Better Music** with these actions:
-
-1. Connect **LocalDevVPN** using **Set VPN**.
-2. Add **Wait** and set it to five seconds.
-3. Add **Open URLs** with this URL:
-
-   ```text
-   sidestore://install?url=https%3A%2F%2Fgithub.com%2FChanadu%2Fbetter-music%2Freleases%2Fdownload%2Fios-preview%2FBetter-Music.ipa
-   ```
-
-Run the shortcut while on Wi-Fi and follow any prompts in SideStore. Keep LocalDevVPN connected until installation finishes. The daily refresh shortcut renews the installed app's signature.
+```text
+sidestore://install?url=https%3A%2F%2Fgithub.com%2FChanadu%2Fbetter-music%2Freleases%2Fdownload%2Fios-preview%2FBetter-Music.ipa
+```

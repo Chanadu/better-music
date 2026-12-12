@@ -3,8 +3,9 @@
 The timer runs daily at **03:00 in the Pi's timezone**, and catches up after
 downtime. It retains 30 days of successful custom-format PostgreSQL dumps in
 `/var/lib/better-music-backups`, accessible only to postgres and root.
-This captures all database tables, including accounts, library data, and migration
-metadata. Browser edits that have not synced are not in the server database.
+The app database dump includes account IDs, library data, and migration history.
+Browser edits reach the server backup after they sync. SuperTokens stores
+passwords and sessions in its own database.
 
 Backups default to a **1 GiB total file-size cap** (including the new dump) and
 a **10 GiB free-space reserve**. Before dumping, the script checks database size
@@ -54,6 +55,23 @@ systemctl list-timers better-music-backup.timer
 Only enable the timer once the first backup succeeds. Inspect failures with
 `systemctl status better-music-backup.service` and the journal command above.
 The job has no email or push notifications configured.
+
+## Back up SuperTokens
+
+If Core uses the local `supertokens` PostgreSQL database, install its separate
+units after installing the backup script above. For a different database name,
+set `DATABASE_NAME` in a systemd override before starting the service.
+
+```sh
+sudo install -m 0644 deploy/supertokens-backup.service deploy/supertokens-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start supertokens-backup.service
+sudo journalctl -u supertokens-backup.service -n 20 --no-pager
+sudo systemctl enable --now supertokens-backup.timer
+```
+
+The timer runs daily at 03:15 and writes to `/var/lib/supertokens-backups`.
+Keep both databases’ backups to restore accounts alongside their libraries.
 
 ## Verify a restore
 
