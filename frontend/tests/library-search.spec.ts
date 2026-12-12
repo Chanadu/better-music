@@ -39,6 +39,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
 		await add.getByRole('button', { name: 'Add album' }).click();
 		const queue = page.getByRole('list', { name: 'Listening queue' });
 		await expect(queue.getByRole('link', { name: 'View New Queue Album' })).toBeVisible();
+		await expect(page.getByRole('status').filter({ hasText: 'Added to queue' })).toContainText('New Queue Album');
 		const animations = () => page.locator('html').getAttribute('data-queue-animations');
 		if (reducedMotion === 'no-preference') await expect.poll(animations).toBe('1');
 		const queueLeft = (await bounds(queue)).x;
@@ -146,6 +147,8 @@ test('library search ranks matches offline and restores the selected sort', asyn
 	const artistSearch = page.getByRole('searchbox', { name: 'Search artists' });
 	await expect(page.getByText('Test Artist', { exact: true })).toBeVisible();
 	await artistSearch.fill('Test Artsit');
+	await expect(page.getByText('Sorted by Relevance')).toBeVisible();
+	await expect(page.getByRole('button', { name: /^Sort by Rating/ })).toHaveCount(0);
 	await expect(page.getByText('Test Artist', { exact: true })).toBeVisible();
 
 	await page.goto('/listen');
@@ -153,6 +156,7 @@ test('library search ranks matches offline and restores the selected sort', asyn
 	const queueResult = page.getByRole('region', { name: 'Queue' }).getByRole('link', { name: 'View Queued Record' });
 	await expect(queueResult).toBeVisible();
 	await queueSearch.fill('Queud Recrd');
+	await expect(page.getByText('Sorted by Relevance')).toBeVisible();
 	await expect(queueResult).toBeVisible();
 
 	await page.goto('/albums');
@@ -162,6 +166,7 @@ test('library search ranks matches offline and restores the selected sort', asyn
 	await search.fill('Test Artsit');
 	await expect(rows).toHaveCount(4);
 	await search.fill('Fourth Album');
+	await expect(page.getByText('Sorted by Relevance')).toBeVisible();
 	await expect(rows).toHaveCount(2);
 	await expect(rows.first()).toContainText('Fourth Album');
 	await expect(rows.last()).toContainText('First Album');
@@ -170,6 +175,7 @@ test('library search ranks matches offline and restores the selected sort', asyn
 	await search.fill('zzzzzzzz');
 	await expect(page.getByText('No albums found')).toBeVisible();
 	await search.fill('   ');
+	await expect(page.getByText('Sorted by Relevance')).toHaveCount(0);
 	await expect(rows).toHaveCount(4);
 	await expect(rows.first()).toContainText('First Album');
 });

@@ -1,7 +1,7 @@
 import { albumsLibrary, artistsLibrary, getDatabaseData } from './database';
 import { sessionGuard } from './auth';
 import { LIBRARY_EXPORT_FORMAT_VERSION, type ExportAlbum, type ExportArtist } from './library-export';
-import type { EntityId } from './types';
+import type { DatabaseData, EntityId } from './types';
 import { isAlbumRating, isAlbumYear, isLibraryName } from './library-validation';
 
 export type ImportedLibrary = {
@@ -176,15 +176,38 @@ export function parseLibraryImport(text: string): ImportedLibrary {
 	return { artists, albums, convertsLegacyRatings: legacy && albums.some(({ rating }) => rating !== null) };
 }
 
+function matchImport(source: ImportedLibrary, existing: DatabaseData) {
+	const artists = new Map(existing.artists.map((artist) => [artist.name.toLowerCase(), artist.id]));
+	const albumKey = (artistId: EntityId, title: string) => JSON.stringify([artistId, title.toLowerCase()]);
+	const albums = new Map(existing.albums.map((album) => [albumKey(album.artist_id, album.title), album.id]));
+	const artistMatches = new Map<EntityId, EntityId>();
+	const albumMatches = new Map<EntityId, EntityId>();
+
+	for (const artist of source.artists) {
+		const target = artists.get(artist.name.toLowerCase());
+		if (target !== undefined) artistMatches.set(artist.id, target);
+	}
+	for (const album of source.albums) {
+		const artistId = artistMatches.get(album.artist_id);
+		const target = artistId === undefined ? undefined : albums.get(albumKey(artistId, album.title));
+		if (target !== undefined) albumMatches.set(album.id, target);
+	}
+	return { artistMatches, albumMatches };
+}
+
+export function previewLibraryImport(source: ImportedLibrary, existing: DatabaseData) {
+	const { artistMatches, albumMatches } = matchImport(source, existing);
+	const updated = artistMatches.size + albumMatches.size;
+	return { added: source.artists.length + source.albums.length - updated, updated };
+}
+
 export async function importLibrary(source: ImportedLibrary): Promise<{ added: number; updated: number }> {
 	const checkSession = sessionGuard();
 	const existing = await getDatabaseData();
 	if (!existing) throw new Error('Sign in and load your library before importing.');
 
 	const result = { added: 0, updated: 0 };
-	const artists = new Map(existing.artists.map((artist) => [artist.name.toLowerCase(), artist.id]));
-	const albumKey = (artistId: EntityId, title: string) => JSON.stringify([artistId, title.toLowerCase()]);
-	const albums = new Map(existing.albums.map((album) => [albumKey(album.artist_id, album.title), album.id]));
+	const { artistMatches, albumMatches } = matchImport(source, existing);
 	const mappedIds = new Map<EntityId, EntityId>();
 
 	try {
@@ -192,7 +215,7 @@ export async function importLibrary(source: ImportedLibrary): Promise<{ added: n
 			checkSession();
 			const { name, cover_url, spotify_id } = artist;
 			const payload = { name, cover_url, spotify_id };
-			const targetId = artists.get(name.toLowerCase());
+			const targetId = artistMatches.get(artist.id);
 
 			if (targetId === undefined) {
 				const added = await artistsLibrary.create(payload, artist.created_at || undefined);
@@ -214,7 +237,7 @@ export async function importLibrary(source: ImportedLibrary): Promise<{ added: n
 				artist_id: artistId,
 				rating: rating !== null && source.convertsLegacyRatings ? Math.ceil(rating / 2) : rating,
 			};
-			const targetId = albums.get(albumKey(artistId, payload.title));
+			const targetId = albumMatches.get(album.id);
 
 			if (targetId === undefined) {
 				await albumsLibrary.create(payload, created_at || undefined);

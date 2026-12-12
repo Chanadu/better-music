@@ -12,12 +12,14 @@
 		sort = $bindable(),
 		reversed = $bindable(),
 		onkeydown,
+		relevance = false,
 	}: {
 		columns: readonly SortColumn<T>[];
 		label: string;
 		layout?: string;
 		sort: T;
 		reversed: boolean;
+		relevance?: boolean;
 		onkeydown?: (event: KeyboardEvent) => void;
 	} = $props();
 
@@ -40,38 +42,42 @@
 	{#each columns as column (column.value)}
 		{@const active = sort === column.value}
 		{@const ascending = column.ascending !== reversed}
-		<button
-			type="button"
-			aria-pressed={active}
-			aria-label={active ?
-				`Sort by ${column.label}. Currently ${ascending ? 'ascending' : 'descending'}`
-			:	`Sort by ${column.label}`}
-			class={layout ?
-				[
-					'flex min-h-9 w-fit cursor-pointer items-center gap-1.5 rounded-sm text-left hover:text-(--bm-primary) focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--bm-accent)',
-					active && 'text-(--bm-primary)',
-				]
-			:	[
-					'flex min-w-0 cursor-pointer items-center justify-center gap-1 rounded-md text-[0.6875rem] font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--bm-accent) motion-reduce:transition-none @min-[25rem]:gap-1.5 @min-[25rem]:text-xs',
-					active ?
-						'bg-(--bm-primary) text-(--bm-primary-text)'
-					:	'text-(--bm-text-muted) hover:text-(--bm-text)',
-				]}
-			onclick={() => sortBy(column.value)}
-			{onkeydown}
-		>
-			<span class={layout ? undefined : 'min-w-0 truncate'}
-				>{layout ? column.label : (column.shortLabel ?? column.label)}</span
+		{#if relevance}
+			<span class="flex min-h-9 items-center">{column.label}</span>
+		{:else}
+			<button
+				type="button"
+				aria-pressed={active}
+				aria-label={active ?
+					`Sort by ${column.label}. Currently ${ascending ? 'ascending' : 'descending'}`
+				:	`Sort by ${column.label}`}
+				class={layout ?
+					[
+						'flex min-h-9 w-fit cursor-pointer items-center gap-1.5 rounded-sm text-left hover:text-(--bm-primary) focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--bm-accent)',
+						active && 'text-(--bm-primary)',
+					]
+				:	[
+						'flex min-w-0 cursor-pointer items-center justify-center gap-1 rounded-md text-[0.6875rem] font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--bm-accent) motion-reduce:transition-none @min-[25rem]:gap-1.5 @min-[25rem]:text-xs',
+						active ?
+							'bg-(--bm-primary) text-(--bm-primary-text)'
+						:	'text-(--bm-text-muted) hover:text-(--bm-text)',
+					]}
+				onclick={() => sortBy(column.value)}
+				{onkeydown}
 			>
-			{#if active}
-				{#if ascending}
-					<ArrowUp size={layout ? 14 : 11} class="shrink-0" aria-hidden="true" />
-				{:else}
-					<ArrowDown size={layout ? 14 : 11} class="shrink-0" aria-hidden="true" />
+				<span class={layout ? undefined : 'min-w-0 truncate'}
+					>{layout ? column.label : (column.shortLabel ?? column.label)}</span
+				>
+				{#if active}
+					{#if ascending}
+						<ArrowUp size={layout ? 14 : 11} class="shrink-0" aria-hidden="true" />
+					{:else}
+						<ArrowDown size={layout ? 14 : 11} class="shrink-0" aria-hidden="true" />
+					{/if}
+				{:else if layout}
+					<ArrowUpDown size={13} class="opacity-60" aria-hidden="true" />
 				{/if}
-			{:else if layout}
-				<ArrowUpDown size={13} class="opacity-60" aria-hidden="true" />
-			{/if}
-		</button>
+			</button>
+		{/if}
 	{/each}
 </div>

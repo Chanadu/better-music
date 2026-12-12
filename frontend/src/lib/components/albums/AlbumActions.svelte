@@ -46,7 +46,9 @@
 	{/if}
 	<Button
 		{...secondaryButton}
-		class={spotifyUrl ? secondaryButton.class : 'library-primary-action col-span-2 min-h-11 gap-2 lg:min-h-9'}
+		class={spotifyUrl ?
+			secondaryButton.class
+		:	'library-primary-action min-h-11 gap-2 lg:min-h-9 ' + (compact && canShuffle ? '' : 'col-span-2')}
 		onclick={onlistened}
 		disabled={!canMarkListened}
 	>
@@ -56,7 +58,7 @@
 	{#if canShuffle}
 		<Button
 			{...secondaryButton}
-			class={`${secondaryButton.class} ${spotifyUrl ? '' : 'col-span-2'}`}
+			class={`${secondaryButton.class} ${spotifyUrl || compact ? '' : 'col-span-2'}`}
 			onclick={onshuffle}
 		>
 			<Shuffle size={16} aria-hidden="true" />

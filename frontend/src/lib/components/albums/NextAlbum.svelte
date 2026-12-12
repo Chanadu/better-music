@@ -89,7 +89,7 @@
 />
 
 <section aria-labelledby={headingId} class="min-w-0">
-	<h2 id={headingId} class={['text-2xl font-semibold', compact ? 'mb-3' : 'mb-4']}>Next up</h2>
+	<h2 id={headingId} class={['text-2xl font-semibold', compact ? 'mb-2 lg:mb-3' : 'mb-4']}>Next up</h2>
 
 	{#if album}
 		<div class="grid gap-3">
@@ -99,19 +99,22 @@
 					aria-label={`View ${album.title}`}
 					class={[
 						'library-nav-focus group grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 rounded-lg lg:gap-6',
-						compact && 'lg:grid-cols-1 lg:gap-3',
+						compact && 'max-lg:gap-3 lg:grid-cols-1 lg:gap-3',
 					]}
 				>
 					<div
-						class={compact ? 'w-[min(34vw,9rem)] lg:w-full' : (
-							'w-[min(40vw,12rem)] lg:w-[clamp(11rem,17vw,16rem)]'
-						)}
+						class={compact ?
+							'w-[clamp(3.5rem,18vw,5rem)] lg:w-full'
+						:	'w-[min(40vw,12rem)] lg:w-[clamp(11rem,17vw,16rem)]'}
 					>
 						<MediaThumbnail variant="card" imageUrl={album.cover_url ?? ''} label={album.title} />
 					</div>
 					<div class="min-w-0">
 						<h3
-							class="text-xl leading-tight font-semibold wrap-break-word group-hover:text-(--bm-primary) min-[375px]:text-2xl lg:text-3xl"
+							class={[
+								'text-xl leading-tight font-semibold wrap-break-word group-hover:text-(--bm-primary) lg:text-3xl',
+								!compact && 'min-[375px]:text-2xl',
+							]}
 						>
 							{album.title}
 							<RecordSyncBadge entity="album" id={album.id} />

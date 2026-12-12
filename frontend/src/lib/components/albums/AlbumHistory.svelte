@@ -23,6 +23,7 @@
 		allItems,
 		showPodium = true,
 		resultsFirst = false,
+		relevance = false,
 		sort = $bindable(),
 		reversed = $bindable(),
 	}: {
@@ -30,6 +31,7 @@
 		allItems: PodiumAlbum[];
 		showPodium?: boolean;
 		resultsFirst?: boolean;
+		relevance?: boolean;
 		sort: AlbumSort;
 		reversed: boolean;
 	} = $props();
@@ -234,6 +236,7 @@
 				<LibrarySortRow
 					columns={historyColumns}
 					label="Album sorting"
+					{relevance}
 					layout={historyRowLayout}
 					bind:sort
 					bind:reversed

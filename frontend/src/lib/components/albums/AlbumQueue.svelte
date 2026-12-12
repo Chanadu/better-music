@@ -8,18 +8,27 @@
 	let {
 		items,
 		motionDuration,
+		relevance = false,
 		sort = $bindable(),
 		reversed = $bindable(),
 	}: {
 		items: PodiumAlbum[];
 		motionDuration: number;
+		relevance?: boolean;
 		sort: AlbumSort;
 		reversed: boolean;
 	} = $props();
 </script>
 
 {#if items.length}
-	<LibrarySortRow columns={queueColumns} label="Queue sorting" layout={queueRowLayout} bind:sort bind:reversed />
+	<LibrarySortRow
+		columns={queueColumns}
+		label="Queue sorting"
+		{relevance}
+		layout={queueRowLayout}
+		bind:sort
+		bind:reversed
+	/>
 	<hr class="border-t border-(--bm-text)/25 @min-[44rem]:hidden" aria-hidden="true" />
 {/if}
 <ul aria-label="Listening queue" role="list" class="peer divide-y divide-(--bm-text)/15 empty:hidden">

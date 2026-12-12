@@ -3,13 +3,14 @@
 	import MediaThumbnail from '$lib/components/common/MediaThumbnail.svelte';
 	import RatingStars from '$lib/components/common/RatingStars.svelte';
 	import RecordSyncBadge from '$lib/components/common/RecordSyncBadge.svelte';
+	import { listeningDate } from '$lib/scripts/listening-date';
 	import { database } from '$lib/scripts/database';
 	import { albumDetailHref, useReturnUrl, withReturnTo } from '$lib/scripts/navigation';
 
 	let { mode }: { mode: 'listened' | 'added' } = $props();
 	const returnUrl = useReturnUrl();
 	let listened = $derived(mode === 'listened');
-	let title = $derived(listened ? 'Recently listened' : 'Recently added');
+	let title = $derived(listened ? 'Recently listened' : 'Recently queued');
 	let headingId = $derived(`recently-${mode}-heading`);
 	let dateField: 'listened_at' | 'created_at' = $derived(listened ? 'listened_at' : 'created_at');
 	const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
@@ -19,7 +20,7 @@
 	}
 
 	function displayDate(value: string) {
-		const date = new Date(value.length === 10 ? `${value}T00:00:00` : value);
+		const date = listeningDate(value);
 		return Number.isNaN(date.getTime()) ? '' : dateFormat.format(date);
 	}
 

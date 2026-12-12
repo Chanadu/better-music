@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { listeningDateInput } from '$lib/scripts/listening-date';
 	import { changedOptionalText } from '$lib/scripts/library-edit';
 	import { isLibraryName } from '$lib/scripts/library-validation';
 	import { getLibraryNotice } from '$lib/scripts/library-notice';
@@ -48,12 +49,6 @@
 	let noteDraft = $state('');
 	let selected = $state<Row | undefined>();
 
-	function dateInputValue(value?: string | null) {
-		if (!value) return '';
-		const match = value.match(/^\d{4}-\d{2}-\d{2}/);
-		return match?.[0] ?? '';
-	}
-
 	let yearValid = $state(true);
 	let source = $state.raw<Album>();
 	let moved = $state.raw<Album>();
@@ -72,7 +67,7 @@
 		listened: listened !== source?.listened ? listened : undefined,
 		rating: listened && (!source?.listened || rating !== (source.rating ?? null)) ? rating : undefined,
 		listened_at:
-			listened && (!source?.listened || listenedAt !== dateInputValue(source.listened_at)) ?
+			listened && (!source?.listened || listenedAt !== listeningDateInput(source.listened_at)) ?
 				listenedAt || null
 			:	undefined,
 	});
@@ -105,7 +100,7 @@
 		year = current.year?.toString() ?? '';
 		comment = current.comment ?? '';
 		listened = current.listened;
-		listenedAt = dateInputValue(current.listened_at);
+		listenedAt = listeningDateInput(current.listened_at);
 		rating = current.rating ?? null;
 	}
 

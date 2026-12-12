@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getLibraryNotice } from '$lib/scripts/library-notice';
 	import { isLibraryName } from '$lib/scripts/library-validation';
 	import { online } from 'svelte/reactivity/window';
 	import ListenedFields from './ListenedFields.svelte';
@@ -22,6 +23,7 @@
 		initialArtistId?: EntityId;
 	} = $props();
 
+	const notify = getLibraryNotice();
 	let view = $state<'album' | 'spotify' | 'artist'>('album');
 	let artistName = $state('');
 	let linked = $state<Row>();
@@ -150,7 +152,10 @@
 			const name = artistName.trim();
 			const existing = artists.find((artist) => artist.name.toLowerCase() === name.toLowerCase());
 			const artist = existing ?? (await artistsLibrary.create({ name }));
-			if (!existing) markArtistAsNew(artist.id);
+			if (!existing) {
+				markArtistAsNew(artist.id);
+				notify({ kind: 'success', title: 'Artist added', detail: artist.name });
+			}
 			artistId = artist.id;
 			artistName = '';
 			view = 'album';
@@ -190,8 +195,13 @@
 				listened_at: listened ? listenedAt || undefined : undefined,
 			});
 			markAlbumAsNew(album.id);
-
 			dialog?.close();
+			notify({
+				kind: 'success',
+				title: album.listened ? 'Added to listening history' : 'Added to queue',
+				detail: album.title,
+				album: { title: album.title, coverUrl: album.cover_url ?? undefined },
+			});
 		} catch (e) {
 			console.error('Failed to save album', e);
 			error = formatError(e, 'Failed to save album');

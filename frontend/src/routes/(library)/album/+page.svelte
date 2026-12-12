@@ -96,7 +96,7 @@
 					class="text-3xl leading-[1.1] font-extrabold tracking-tight wrap-break-word sm:text-5xl xl:text-6xl"
 				>
 					{album.title}
-					<RecordSyncBadge entity="album" id={album.id} />
+					<RecordSyncBadge entity="album" id={album.id} linkToRecovery />
 				</h1>
 				<p class="mt-1 text-base font-semibold wrap-break-word sm:text-xl xl:text-2xl">
 					<a

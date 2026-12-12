@@ -2,7 +2,13 @@
 	import { Download, FileJson, FolderOpen, ShieldCheck, TriangleAlert } from '@lucide/svelte';
 	import ModalShell from '$lib/components/common/ModalShell.svelte';
 	import { sessionGuard } from '$lib/scripts/auth';
-	import { importLibrary, parseLibraryImport, type ImportedLibrary } from '$lib/scripts/library-import';
+	import { database, getDatabaseData } from '$lib/scripts/database';
+	import {
+		importLibrary,
+		parseLibraryImport,
+		previewLibraryImport,
+		type ImportedLibrary,
+	} from '$lib/scripts/library-import';
 	import { getLibraryNotice } from '$lib/scripts/library-notice';
 
 	const notify = getLibraryNotice();
@@ -17,6 +23,7 @@
 	let importing = $state(false);
 	let importError = $state('');
 	let feedback = $state<{ message: string; error?: boolean }>();
+	const preview = $derived(selected && $database ? previewLibraryImport(selected.source, $database) : undefined);
 
 	function reportError(value: unknown) {
 		feedback = {
@@ -42,6 +49,8 @@
 
 			const checkSession = sessionGuard();
 			const source = parseLibraryImport(await file.text());
+			if (!(await getDatabaseData())) throw new Error('Sign in and load your library before importing.');
+			checkSession();
 			selected = { fileName: file.name, source, checkSession };
 			dialog?.showModal();
 		} catch (value) {
@@ -129,6 +138,18 @@
 		<p class="mt-4 text-sm leading-relaxed text-(--bm-text-muted)">
 			Matching records will be overwritten with the file’s details.
 		</p>
+		{#if preview}
+			<dl class="mt-3 grid grid-cols-2 gap-3 text-sm">
+				<div class="rounded-lg bg-(--bm-secondary)/50 p-3">
+					<dt class="text-(--bm-text-muted)">To add</dt>
+					<dd class="mt-0.5 font-semibold tabular-nums">{preview.added}</dd>
+				</div>
+				<div class="rounded-lg bg-(--bm-secondary)/50 p-3">
+					<dt class="text-(--bm-text-muted)">To overwrite</dt>
+					<dd class="mt-0.5 font-semibold tabular-nums">{preview.updated}</dd>
+				</div>
+			</dl>
+		{/if}
 		{#if selected.source.convertsLegacyRatings}
 			<div class="bg-warning/10 mt-4 rounded-lg p-3 text-sm">
 				<p class="text-warning font-semibold">10-point ratings will be converted</p>

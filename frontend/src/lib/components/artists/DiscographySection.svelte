@@ -62,6 +62,7 @@
 		heading="h2"
 		{headingId}
 		itemName="discography"
+		relevanceOnSearch={false}
 		{columns}
 		bind:query
 		bind:sort={sorting.sort}

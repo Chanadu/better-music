@@ -1,3 +1,4 @@
+import { listeningDate } from './listening-date';
 import type { Album } from './types';
 
 export const listeningPeriods = [
@@ -17,6 +18,6 @@ export function listenedInPeriod(album: Album, period: ListeningPeriod, now: Dat
 	if (period === 'all') return true;
 	if (!album.listened_at) return false;
 
-	const date = new Date(album.listened_at.length === 10 ? `${album.listened_at}T00:00:00` : album.listened_at);
+	const date = listeningDate(album.listened_at);
 	return date.getFullYear() === now.getFullYear() && (period === 'year' || date.getMonth() === now.getMonth());
 }

@@ -1,6 +1,9 @@
 import { Disc3, Ellipsis, Headphones, House, UserRound } from '@lucide/svelte';
 import { getReturnHref } from './navigation';
 
+export const libraryDataId = 'more-library-data';
+export const libraryDataHref = `/more#${libraryDataId}`;
+
 export const destinations = [
 	{ href: '/', label: 'Home', icon: House },
 	{ href: '/albums', label: 'Albums', icon: Disc3 },

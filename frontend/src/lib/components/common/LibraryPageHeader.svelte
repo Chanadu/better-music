@@ -15,6 +15,7 @@
 		itemName,
 		columns,
 		actions,
+		relevanceOnSearch = true,
 	}: {
 		query: string;
 		sort: T;
@@ -25,12 +26,14 @@
 		itemName: string;
 		columns: readonly SortColumn<T>[];
 		actions?: Snippet;
+		relevanceOnSearch?: boolean;
 	} = $props();
 
 	const collection = $derived(title.toLowerCase());
 	const searchLabel = $derived(`Search ${collection}`);
 	const sortingLabel = $derived(`${itemName[0].toUpperCase()}${itemName.slice(1)} sorting`);
 
+	const relevance = $derived(relevanceOnSearch && Boolean(query.trim()));
 	let searchOpen = $state(false);
 	let sortOpen = $state(false);
 	let searchExpanded = $derived(!sortOpen && (searchOpen || Boolean(query)));
@@ -119,20 +122,28 @@
 			<SearchBar placeholder={searchLabel} bind:value={query} onescape={closeSearch} />
 		</div>
 
-		<LibraryControlTray
-			bind:open={sortOpen}
-			openLabel={`Sort ${collection}`}
-			closeLabel={`Close ${itemName} sorting`}
-			class={['@min-[44rem]:hidden', sortOpen ? 'w-[calc(100%-3rem)]' : 'w-11'].join(' ')}
-		>
-			{#snippet trigger()}
-				<ArrowDownWideNarrow size={23} />
-			{/snippet}
-			{#snippet children(onEscape)}
-				<LibrarySortRow {columns} label={sortingLabel} bind:sort bind:reversed onkeydown={onEscape} />
-			{/snippet}
-		</LibraryControlTray>
+		{#if !relevance}
+			<LibraryControlTray
+				bind:open={sortOpen}
+				openLabel={`Sort ${collection}`}
+				closeLabel={`Close ${itemName} sorting`}
+				class={['@min-[44rem]:hidden', sortOpen ? 'w-[calc(100%-3rem)]' : 'w-11'].join(' ')}
+			>
+				{#snippet trigger()}
+					<ArrowDownWideNarrow size={23} />
+				{/snippet}
+				{#snippet children(onEscape)}
+					<LibrarySortRow {columns} label={sortingLabel} bind:sort bind:reversed onkeydown={onEscape} />
+				{/snippet}
+			</LibraryControlTray>
+		{/if}
 	</div>
 
 	{@render actions?.()}
 </header>
+
+{#if relevance}
+	<p role="status" class="-mt-2 mb-3 text-sm text-(--bm-text-muted)">
+		Sorted by <strong class="font-semibold">Relevance</strong>
+	</p>
+{/if}

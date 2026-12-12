@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Info } from '@lucide/svelte';
+	import { libraryDataId } from '$lib/scripts/library-navigation';
 	import AccountSettings from './AccountSettings.svelte';
 	import AppInformationDialog from './AppInformationDialog.svelte';
 	import ExportLibrarySetting from './ExportLibrarySetting.svelte';
@@ -11,8 +12,8 @@
 </script>
 
 <section aria-label="Data &amp; support" class="grid gap-6 lg:gap-8">
-	<section aria-labelledby="more-library-data" class="grid gap-4">
-		<h2 id="more-library-data" class="text-xl font-semibold">Library data</h2>
+	<section aria-labelledby={libraryDataId} class="grid gap-4">
+		<h2 id={libraryDataId} tabindex="-1" class="scroll-mt-4 text-xl font-semibold">Library data</h2>
 		<SyncStatusSetting />
 		<div class="grid grid-cols-2 items-start gap-3">
 			<ImportLibrarySetting />

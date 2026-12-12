@@ -103,6 +103,7 @@
 		<LibrarySortRow
 			{columns}
 			label="Artist sorting"
+			relevance={Boolean(search)}
 			layout={artistRowLayout}
 			bind:sort={sorting.sort}
 			bind:reversed={sorting.reversed}

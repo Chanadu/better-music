@@ -218,9 +218,9 @@ for (const mobile of [false, true]) {
 		await expect(matching).toHaveAttribute('href', /from=%2Falbums%3Frating%3D5%26period%3Dmonth/);
 
 		await page.goBack();
-		const zeroBar = page.getByRole('link', { name: 'View 0 albums rated 1 star', exact: true });
-		await expect(zeroBar).toHaveAttribute('href', '/albums?rating=1&period=month');
-		await zeroBar.click();
+		await expect(page.getByTitle('1 star, 0 albums')).toBeVisible();
+		await expect(page.getByRole('link', { name: 'View 0 albums rated 1 star', exact: true })).toHaveCount(0);
+		await page.goto('/albums?rating=1&period=month');
 		await expect(page.getByText('No albums match these filters')).toBeVisible();
 		await filters.getByRole('link', { name: 'Clear filters' }).click();
 		await expect(page).toHaveURL(/\/albums$/);
@@ -273,6 +273,8 @@ test('import overwrites matching records and keeps other albums', async ({ page 
 	});
 	const review = page.getByRole('dialog', { name: 'Review import' });
 	await expect(review.getByText('library.json', { exact: true })).toBeVisible();
+	await expect(review.locator('dl > div').filter({ hasText: 'To add' }).locator('dd')).toHaveText('1');
+	await expect(review.locator('dl > div').filter({ hasText: 'To overwrite' }).locator('dd')).toHaveText('2');
 	await expect(review.getByText('10-point ratings will be converted')).toHaveCount(0);
 	await expect(chart.getByTitle('5 stars, 1 album')).toBeVisible();
 	const importToast = page.getByRole('status').filter({ hasText: 'Library imported' });

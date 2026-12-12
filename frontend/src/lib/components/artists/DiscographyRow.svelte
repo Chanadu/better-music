@@ -11,19 +11,18 @@
 	import RecordSyncBadge from '$lib/components/common/RecordSyncBadge.svelte';
 	import { albumDetailHref, useReturnUrl, withReturnTo } from '$lib/scripts/navigation';
 	import { newlyAdded } from '$lib/scripts/newly-added';
+	import { listeningDate } from '$lib/scripts/listening-date';
 	import type { Album } from '$lib/scripts/types';
 
 	let { album, showAddedDate }: { album: Album; showAddedDate: boolean } = $props();
 	const returnUrl = useReturnUrl();
 	const listenedAt = $derived(album.listened ? album.listened_at : null);
-	const added = $derived(formatDate(album.created_at));
-	const listened = $derived(formatDate(listenedAt));
+	const added = $derived(formatDate(new Date(album.created_at)));
+	const listened = $derived(formatDate(listeningDate(listenedAt)));
 	const rating = $derived(album.listened ? album.rating : null);
 
-	function formatDate(timestamp?: string | null) {
-		if (!timestamp) return null;
-		const date = Date.parse(timestamp.length === 10 ? `${timestamp}T00:00:00` : timestamp);
-		return Number.isFinite(date) ? dateFormat.format(date) : null;
+	function formatDate(date: Date) {
+		return Number.isFinite(date.getTime()) ? dateFormat.format(date) : null;
 	}
 </script>
 

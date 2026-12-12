@@ -17,37 +17,39 @@
 		{#each distribution as { rating, count } (rating)}
 			{@const summary = `${rating} ${rating === 1 ? 'star' : 'stars'}, ${count} ${count === 1 ? 'album' : 'albums'}`}
 			<li class="min-w-0 text-center">
-				<a
-					href={`/albums?rating=${rating}&period=${period}`}
-					title={summary}
-					class="library-nav-focus block rounded-md hover:bg-(--more-button-bg)/45"
-				>
-					<span class="sr-only"
-						>View {count}
-						{count === 1 ? 'album' : 'albums'} rated {rating}
-						{rating === 1 ? 'star' : 'stars'}</span
+				{#if count > 0}
+					<a
+						href={`/albums?rating=${rating}&period=${period}`}
+						title={summary}
+						aria-label={`View ${count} ${count === 1 ? 'album' : 'albums'} rated ${rating} ${rating === 1 ? 'star' : 'stars'}`}
+						class="library-nav-focus block rounded-md hover:bg-(--more-button-bg)/45"
 					>
-					<div class="relative flex h-27 items-end sm:h-36 lg:h-[clamp(12rem,30vh,24rem)]" aria-hidden="true">
-						<div
-							class="relative flex w-full items-start justify-center rounded-t-md transition-[height] duration-200 motion-reduce:transition-none"
-							class:min-h-1={count > 0}
-							style:background-color={ratingColor(rating * 2)}
-							style:height={`${(count / maximum) * 100}%`}
-						>
-							{#if count > 0}
-								<span
-									class="absolute bottom-full mb-1 text-xs font-medium text-(--more-muted) tabular-nums"
-									>{count}</span
-								>
-							{/if}
-						</div>
+						{@render bar(rating, count)}
+					</a>
+				{:else}
+					<div title={summary}>
+						<span class="sr-only">{summary}</span>
+						{@render bar(rating, count)}
 					</div>
-					<span
-						class="flex h-7 items-end justify-center gap-0.5 text-xs font-semibold text-(--more-muted) tabular-nums"
-						aria-hidden="true">{rating}<span aria-hidden="true">★</span></span
-					>
-				</a>
+				{/if}
 			</li>
 		{/each}
 	</ol>
 </figure>
+
+{#snippet bar(rating: number, count: number)}
+	<div class="relative flex h-27 items-end sm:h-36 lg:h-[clamp(12rem,30vh,24rem)]" aria-hidden="true">
+		<div
+			class="relative flex w-full items-start justify-center rounded-t-md transition-[height] duration-200 motion-reduce:transition-none"
+			class:min-h-1={count > 0}
+			style:background-color={ratingColor(rating * 2)}
+			style:height={`${(count / maximum) * 100}%`}
+		>
+			<span class="absolute bottom-full mb-1 text-xs font-medium text-(--more-muted) tabular-nums">{count}</span>
+		</div>
+	</div>
+	<span
+		class="flex h-7 items-end justify-center gap-0.5 text-xs font-semibold text-(--more-muted) tabular-nums"
+		aria-hidden="true">{rating}<span>★</span></span
+	>
+{/snippet}

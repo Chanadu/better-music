@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getLibraryNotice } from '$lib/scripts/library-notice';
 	import { isLibraryName } from '$lib/scripts/library-validation';
 	import { online } from 'svelte/reactivity/window';
 	import ManualArtistForm from './ManualArtistForm.svelte';
@@ -12,6 +13,7 @@
 
 	let { dialog = $bindable() }: { dialog?: HTMLDialogElement } = $props();
 
+	const notify = getLibraryNotice();
 	let searching = $state(false);
 	let linked = $state<Row>();
 	let name = $state('');
@@ -52,6 +54,7 @@
 			});
 			markArtistAsNew(artist.id);
 			dialog?.close();
+			notify({ kind: 'success', title: 'Artist added', detail: artist.name });
 		} catch (e) {
 			console.error('Failed to save artist', e);
 			error = formatError(e);

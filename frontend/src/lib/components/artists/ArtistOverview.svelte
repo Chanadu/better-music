@@ -37,7 +37,7 @@
 	<div class="relative -mt-12 min-w-0 lg:mt-0 lg:pt-2">
 		<h1 class="text-3xl leading-[1.1] font-extrabold tracking-tight wrap-break-word sm:text-5xl xl:text-6xl">
 			{artist.name}
-			<RecordSyncBadge entity="artist" id={artist.id} />
+			<RecordSyncBadge entity="artist" id={artist.id} linkToRecovery />
 		</h1>
 		<div class="mt-2 flex min-h-11 flex-wrap items-center gap-x-4 gap-y-2 sm:mt-3">
 			<div role="group" aria-label="Average rating">

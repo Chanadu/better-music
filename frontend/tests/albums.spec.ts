@@ -171,7 +171,7 @@ test('desktop album actions open directly and restore focus', async ({ page }) =
 });
 
 test('moving a listened album to the queue explains the loss and Undo restores the listen', async ({ page }) => {
-	const album = { ...albums[0], comment: 'Keep this note.' };
+	const album = { ...albums[0], listened_at: '2026-01-01', comment: 'Keep this note.' };
 	await mockLibrary(page, [album]);
 	await page.route('**/api/sync/albums/push', (route) => route.fulfill({ json: [] }));
 	await page.goto(`/album?id=${album.id}&artist_id=${album.artist_id}`);
@@ -196,8 +196,40 @@ test('moving a listened album to the queue explains the loss and Undo restores t
 	await expect(form.locator('input[name="listenedAt"]')).toHaveValue('2026-01-01');
 });
 
+test.describe('calendar dates in Chicago', () => {
+	test.use({ timezoneId: 'America/Chicago', locale: 'en-US' });
+
+	test('a legacy timestamp has the same date in history, detail, and edit', async ({ page }) => {
+		const [album] = albums;
+		await mockLibrary(page, [album]);
+		await page.goto('/albums');
+		const row = page.getByRole('region', { name: 'Listening history' }).getByRole('link', { name: /First Album/ });
+		await expect(row).toContainText('Dec 31, 2025');
+		await row.click();
+		await expect(page.getByText('Dec 31, 2025', { exact: true }).last()).toBeVisible();
+		await page.getByRole('button', { name: 'Edit album', exact: true }).click();
+		await expect(page.getByRole('dialog').locator('input[name="listenedAt"]')).toHaveValue('2025-12-31');
+	});
+});
+
 test.describe('on a touchscreen', () => {
 	test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 700 } });
+
+	test('failed album sync links to Library data and scrolls it into view', async ({ page }) => {
+		const [album] = albums;
+		await mockLibrary(page, [album]);
+		await page.route('**/api/sync/albums/push', (route) => route.fulfill({ status: 503, json: {} }));
+		await page.goto(`/album?id=${album.id}&artist_id=${album.artist_id}`);
+		await page.getByRole('button', { name: 'Album actions' }).tap();
+		await page.getByRole('button', { name: 'Edit album', exact: true }).tap();
+		const dialog = page.getByRole('dialog', { name: 'Edit album' });
+		await dialog.getByRole('textbox', { name: 'Album title' }).fill('Saved locally');
+		await dialog.getByRole('button', { name: 'Save changes' }).tap();
+
+		await page.getByRole('link', { name: 'Sync failed. Review Library data in More.' }).tap();
+		await expect(page).toHaveURL(/\/more#more-library-data$/);
+		await expect(page.getByRole('heading', { name: 'Library data', exact: true })).toBeInViewport();
+	});
 
 	test('opens and saves album edits by touch with the artist fixed', async ({ page }) => {
 		const [album] = albums;

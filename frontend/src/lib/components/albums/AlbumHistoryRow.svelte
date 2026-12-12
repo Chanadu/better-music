@@ -8,6 +8,7 @@
 	import { ChevronRight } from '@lucide/svelte';
 	import MediaThumbnail from '$lib/components/common/MediaThumbnail.svelte';
 	import RatingStars from '$lib/components/common/RatingStars.svelte';
+	import { listeningDate } from '$lib/scripts/listening-date';
 	import RecordSyncBadge from '$lib/components/common/RecordSyncBadge.svelte';
 	import { newlyAdded } from '$lib/scripts/newly-added';
 	import type { PodiumAlbum, PodiumChange } from '$lib/scripts/album-podium.svelte';
@@ -25,7 +26,7 @@
 
 	const rating = $derived(album.rating);
 	const listenedAt = $derived(album.listened_at ?? '');
-	const date = $derived(Date.parse(listenedAt.length === 10 ? `${listenedAt}T00:00:00` : listenedAt));
+	const date = $derived(listeningDate(listenedAt).getTime());
 </script>
 
 <AlbumPodiumDragLink

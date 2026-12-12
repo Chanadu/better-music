@@ -126,6 +126,7 @@
 				{allItems}
 				showPodium={rating === null && (!search || items.length > 0)}
 				resultsFirst={Boolean(search)}
+				relevance={Boolean(search)}
 				bind:sort={sorting.sort}
 				bind:reversed={sorting.reversed}
 			/>
@@ -137,7 +138,7 @@
 			<h1 class="text-3xl font-semibold tracking-tight lg:text-4xl">Listen</h1>
 			{#if showCreate}<CreateFab type="album" inline />{/if}
 		</header>
-		<div class="grid items-start gap-6 lg:gap-8 lg:has-[>[data-next-up]]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+		<div class="grid items-start gap-4 lg:gap-8 lg:has-[>[data-next-up]]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
 			{#if showNext}
 				<div class="min-w-0 lg:sticky lg:top-6" data-next-up out:slide={{ duration: queueMotionDuration }}>
 					<NextAlbum compact />
@@ -160,6 +161,7 @@
 					<AlbumQueue
 						{items}
 						motionDuration={queueMotionDuration}
+						relevance={Boolean(search)}
 						bind:sort={sorting.sort}
 						bind:reversed={sorting.reversed}
 					/>
