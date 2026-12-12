@@ -32,8 +32,7 @@ export async function createSyncedAlbum(page: Page) {
 	const title = 'First record';
 	const email = await createAccount(page);
 
-	const nextUp = page.getByRole('region', { name: 'Next up', exact: true });
-	await nextUp.getByRole('button', { name: 'Add album' }).click();
+	await page.getByRole('button', { name: 'Create album', exact: true }).click();
 	const addAlbum = page.getByRole('dialog', { name: 'Add album' });
 	await addAlbum.getByRole('textbox', { name: 'Album title' }).fill(title);
 	await addAlbum.getByRole('button', { name: 'Create artist' }).click();
@@ -41,6 +40,7 @@ export async function createSyncedAlbum(page: Page) {
 	await addArtist.getByRole('textbox', { name: 'Artist name' }).fill('First artist');
 	await addArtist.getByRole('button', { name: 'Create artist' }).click();
 	await addAlbum.getByRole('button', { name: 'Add album' }).click();
+	const nextUp = page.getByRole('region', { name: 'Next up', exact: true });
 	await nextUp.getByRole('link', { name: `View ${title}`, exact: true }).click();
 	await expect(page).toHaveURL((url) => url.pathname === '/album');
 	await expect(albumHeading(page, title)).toBeVisible();
