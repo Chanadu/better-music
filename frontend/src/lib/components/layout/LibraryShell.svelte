@@ -3,11 +3,12 @@
 	import { MediaQuery } from 'svelte/reactivity';
 	import { page } from '$app/state';
 	import { afterNavigate } from '$app/navigation';
-	import { database } from '$lib/scripts/database';
+	import { database, needsInitialLibrarySync } from '$lib/scripts/database';
 	import { setLibraryNotice, type LibraryNotice } from '$lib/scripts/library-notice';
 	import { tabIndex, type TabHref } from '$lib/scripts/library-navigation';
 	import type { LibraryScrollPositions } from '$lib/scripts/library-scroll';
 	import LibraryPager from './LibraryPager.svelte';
+	import LibrarySyncNotice from './LibrarySyncNotice.svelte';
 	import StorageErrorAlert from '$lib/components/common/StorageErrorAlert.svelte';
 	import LibraryNavigation from '$lib/components/navigation/LibraryNavigation.svelte';
 	import LibraryToast from '$lib/components/common/LibraryToast.svelte';
@@ -34,7 +35,8 @@
 		if (notice?.pathname && notice.pathname !== page.url.pathname) notice = undefined;
 	});
 
-	let usePager = $derived(!desktop.current && tabIndex(page.url.pathname) >= 0);
+	let holdLibraryPage = $derived($needsInitialLibrarySync && page.url.pathname !== '/more');
+	let usePager = $derived(!desktop.current && !$needsInitialLibrarySync && tabIndex(page.url.pathname) >= 0);
 	let dockPreview = $state<TabHref>();
 	const positions: LibraryScrollPositions = {};
 	let queries = $state<Record<TabHref, string>>({
@@ -107,11 +109,13 @@
 			<div class="my-4">
 				<StorageErrorAlert message={storageError} onretry={onStorageRetry} />
 			</div>
+		{:else}
+			<LibrarySyncNotice inPager={usePager} />
 		{/if}
 
 		{#if usePager}
 			<LibraryPager {positions} bind:queries onpreview={(href) => (dockPreview = href)} />
-		{:else}
+		{:else if !holdLibraryPage}
 			{@render children()}
 		{/if}
 	</main>

@@ -3,7 +3,7 @@
 	import { onMount } from 'svelte';
 	import ListeningPeriodControl from './ListeningPeriodControl.svelte';
 	import RatingDistributionChart from './RatingDistributionChart.svelte';
-	import { database } from '$lib/scripts/database';
+	import { database, needsInitialLibrarySync } from '$lib/scripts/database';
 	import { listenedInPeriod, parseListeningPeriod, type ListeningPeriod } from '$lib/scripts/listening-period';
 	import { sessionStorageSafe } from '$lib/scripts/storage';
 
@@ -46,7 +46,9 @@
 </script>
 
 <section aria-label="Your library">
-	{#if !$database}
+	{#if $needsInitialLibrarySync}
+		<p class="py-5 text-sm text-(--more-muted)">Statistics will appear after your library downloads.</p>
+	{:else if !$database}
 		<p class="min-h-48 py-5 text-sm text-(--more-muted)" role="status">Loading library stats…</p>
 	{:else}
 		<div>

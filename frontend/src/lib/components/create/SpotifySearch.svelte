@@ -91,6 +91,8 @@
 		const pending = ++request;
 		const current = (event.target as HTMLInputElement).value.trim();
 		rows = [];
+		selected = undefined;
+		selectedArtistId = '';
 		failed = false;
 		loading = Boolean(current);
 		message = current ? '' : 'Enter a name to search Spotify.';

@@ -1,4 +1,4 @@
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 import { getCurrentUserId, getSessionGeneration, sessionGuard, subscribeSessionChanges } from './auth';
 import { ApiError } from './api-fetch';
 import { isAlbumRating, isAlbumYear, isLibraryName } from './library-validation';
@@ -32,9 +32,11 @@ type Doc = Artist | Album;
 
 type Kind = 'artists' | 'albums';
 
-type SyncProblem = { id: string; kind: Kind; label: string; message: string; deleted: boolean; href: string };
+export type SyncProblem = { id: string; kind: Kind; label: string; message: string; deleted: boolean; href: string };
 
 type Dirty = { id: string; kind: Kind; recordId: string; token: string };
+
+type InitialSync = { completed: boolean };
 
 type Collections = {
 	artists: RxCollection<Artist>;
@@ -63,6 +65,7 @@ type SyncStatus = {
 };
 
 export const database = writable<DatabaseData | null>(null);
+export const needsInitialLibrarySync = writable(false);
 export const syncStatus = writable<SyncStatus>({ state: 'connecting', lastSyncedAt: null });
 export const storageProblem = writable<string | null>(null);
 export const pendingRecords = writable<Dirty[]>([]);
@@ -96,6 +99,7 @@ function sortObject(value: any): any {
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const syncSignInMessage = 'Sign in to the same account to resume sync. Your changes remain saved locally.';
+const initialSyncDocument = 'initial-library-sync';
 export const parseEntityId = (value: string | null): EntityId | null => (value && uuid.test(value) ? value : null);
 export const markOffline = () => syncStatus.update((s) => ({ ...s, state: 'offline' }));
 const markConnecting = () => syncStatus.update((s) => ({ ...s, state: 'connecting' }));
@@ -161,10 +165,24 @@ async function closeContext(ctx: Context) {
 	await ctx.db.close();
 }
 
+async function finishInitialDownload(ctx: Context) {
+	try {
+		await Promise.all(ctx.replications.map((replication) => replication.awaitInitialReplication()));
+		if (!isCurrent(ctx)) return;
+
+		await ctx.db.upsertLocal<InitialSync>(initialSyncDocument, { completed: true });
+		await publish(ctx);
+		if (isCurrent(ctx)) needsInitialLibrarySync.set(false);
+	} catch (error) {
+		if (isCurrent(ctx)) storageError(error);
+	}
+}
+
 subscribeSessionChanges(() => {
 	const previous = context;
 	context = null;
 	database.set(null);
+	needsInitialLibrarySync.set(false);
 	pendingRecords.set([]);
 	syncProblems.set([]);
 	storageProblem.set(null);
@@ -263,16 +281,24 @@ async function openLibrary(): Promise<Context> {
 		await transition;
 		check();
 
-		const [{ createRxDatabase }, { getRxStorageDexie }, { replicateRxCollection }] = await Promise.all([
+		const [
+			{ addRxPlugin, createRxDatabase },
+			{ getRxStorageDexie },
+			{ replicateRxCollection },
+			{ RxDBLocalDocumentsPlugin },
+		] = await Promise.all([
 			import('rxdb/plugins/core'),
 			import('rxdb/plugins/storage-dexie'),
 			import('rxdb/plugins/replication'),
+			import('rxdb/plugins/local-documents'),
 		]);
 		check();
+		addRxPlugin(RxDBLocalDocumentsPlugin);
 		const db = await createRxDatabase<Collections>({
 			name: `bettermusicrxdb1user${userId}`,
 			storage: getRxStorageDexie(),
 			multiInstance: true,
+			localDocuments: true,
 		});
 
 		try {
@@ -310,7 +336,24 @@ async function openLibrary(): Promise<Context> {
 				},
 			});
 
+			// Inspect the cache before replication can publish a partial library.
+			const [savedInitialSync, cachedArtist, cachedAlbum] = await Promise.all([
+				db.getLocal<InitialSync>(initialSyncDocument),
+				db.artists.findOne().exec(),
+				db.albums.findOne().exec(),
+			]);
+			let initialSync = savedInitialSync;
+			if (!initialSync && !cachedArtist && !cachedAlbum) {
+				try {
+					initialSync = await db.insertLocal<InitialSync>(initialSyncDocument, { completed: false });
+				} catch (error) {
+					// Another tab can create the marker while this tab opens its cache.
+					initialSync = await db.getLocal<InitialSync>(initialSyncDocument);
+					if (!initialSync) throw error;
+				}
+			}
 			check();
+			needsInitialLibrarySync.set(initialSync?.get('completed') === false);
 			const ctx: Context = {
 				userId,
 				generation,
@@ -440,6 +483,7 @@ async function openLibrary(): Promise<Context> {
 			}, 30000);
 			storageProblem.set(null);
 			await publish(ctx);
+			if (!initialSync?.get('completed')) void finishInitialDownload(ctx);
 			return ctx;
 		} catch (error) {
 			await db.close();
@@ -478,8 +522,12 @@ export const getDatabaseData = async (): Promise<DatabaseData | null> => {
 };
 
 export const retryLocalStorage = async () => {
-	await openLibrary();
+	const ctx = await openLibrary();
 	storageProblem.set(null);
+	if (get(needsInitialLibrarySync)) {
+		void finishInitialDownload(ctx);
+		void refreshDatabaseSafely();
+	}
 };
 
 export async function refreshDatabaseData(): Promise<void> {
@@ -718,6 +766,13 @@ export async function resolveSyncProblem(problem: SyncProblem, restore: boolean)
 		problem.id,
 		(old) => {
 			if (!old) throw new Error('Record is unavailable. Export your library before clearing storage.');
+			if (
+				!restore &&
+				!get(syncProblems).some(
+					(candidate) => candidate.kind === problem.kind && candidate.id === problem.id && !candidate.deleted,
+				)
+			)
+				throw new Error('This record no longer needs sync recovery.');
 
 			return { ...old, _deleted: !restore, edited_at: new Date().toISOString() };
 		},

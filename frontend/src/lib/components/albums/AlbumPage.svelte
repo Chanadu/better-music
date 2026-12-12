@@ -92,12 +92,12 @@
 				<LibraryBig size={42} class="text-(--bm-accent)" aria-hidden="true" />
 				<h2 class="text-xl font-semibold">No listened albums yet</h2>
 				<p class="text-sm text-(--bm-text-muted)">Add an album you’ve listened to to start your history.</p>
-				<div class="@min-[44rem]:hidden"><CreateFab type="album" inline /></div>
+				<div class={showCreate ? '@min-[44rem]:hidden' : undefined}><CreateFab type="album" inline /></div>
 			{:else}
 				<Headphones size={48} class="text-(--bm-accent)" aria-hidden="true" />
 				<h2 class="text-xl font-semibold">Nothing in your queue</h2>
 				<p class="text-sm text-(--bm-text-muted)">Add an album to listen to later.</p>
-				<div class="@min-[44rem]:hidden"><CreateFab type="album" inline /></div>
+				<div class={showCreate ? '@min-[44rem]:hidden' : undefined}><CreateFab type="album" inline /></div>
 			{/if}
 		</div>
 	{/if}

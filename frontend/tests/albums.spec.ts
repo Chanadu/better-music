@@ -148,6 +148,29 @@ test('a queue-only library shows the empty Albums state', async ({ page }) => {
 	await expect(page.getByRole('link', { name: /First Album/ })).toHaveCount(0);
 });
 
+test('empty Albums and Listen each offer an add action at tablet width', async ({ page }) => {
+	await page.setViewportSize({ width: 800, height: 900 });
+	await mockLibrary(page, [], []);
+	await page.goto('/albums');
+	const nav = page.getByRole('navigation', { name: 'Library' });
+	const dialog = page.getByRole('dialog', { name: 'Add album' });
+
+	for (const [tab, heading] of [
+		['Albums', 'No listened albums yet'],
+		['Listen', 'Nothing in your queue'],
+	]) {
+		await nav.getByRole('link', { name: tab, exact: true }).click();
+		const panel = page.getByRole('region', { name: tab, exact: true });
+		await expect(panel.getByRole('heading', { name: heading })).toBeInViewport();
+		const add = panel.getByRole('button', { name: 'Add album', exact: true });
+		await expect(add).toHaveCount(1);
+		await expect(add).toBeInViewport();
+		await add.click();
+		await expect(dialog).toBeVisible();
+		await dialog.getByRole('button', { name: 'Close' }).click();
+	}
+});
+
 test('desktop album actions open directly and restore focus', async ({ page }) => {
 	const [album] = albums;
 	await mockLibrary(page, [album]);
@@ -307,6 +330,7 @@ test('mobile Spotify search scrolls 15 results and rejects an album already in t
 		const params = new URL(route.request().url()).searchParams;
 		queries.push(params.get('q'));
 		if (queries.length === 1) return route.fulfill({ status: 503, json: { detail: 'Unavailable' } });
+		if (params.get('q') === 'No results') return route.fulfill({ json: [] });
 		const count = Number(params.get('limit'));
 		return route.fulfill({
 			json: names.slice(0, count).map((name, index) => ({
@@ -344,8 +368,15 @@ test('mobile Spotify search scrolls 15 results and rejects an album already in t
 	await last.scrollIntoViewIfNeeded();
 	await expect(last).toBeInViewport();
 	await last.getByText('Spotify album 15', { exact: true }).click();
-	await expect(spotify.getByRole('button', { name: 'Use this album' })).toBeInViewport();
-	await spotify.getByRole('button', { name: 'Use this album' }).click();
+	await expect(action).toBeInViewport();
+	await expect(action).toBeEnabled();
+	await spotify.getByRole('searchbox').fill('No results');
+	await expect(action).toBeDisabled();
+	await expect(spotify.getByRole('status')).toHaveText('No albums found.');
+	await expect(spotify.getByRole('radio')).toHaveCount(0);
+	await spotify.getByRole('searchbox').fill('Spotify album');
+	await last.getByText('Spotify album 15', { exact: true }).click();
+	await action.click();
 	const add = page.getByRole('dialog', { name: 'Add album' });
 	await expect(add.getByRole('textbox', { name: 'Album title' })).toHaveValue('Spotify album 15');
 	await add.getByRole('button', { name: 'Add album' }).click();

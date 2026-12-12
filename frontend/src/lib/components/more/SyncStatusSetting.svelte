@@ -3,17 +3,27 @@
 	import {
 		syncStatus,
 		syncProblems,
+		type SyncProblem,
 		resolveSyncProblem,
 		storageProblem,
 		pendingRecords,
 		refreshDatabaseData,
+		needsInitialLibrarySync,
 	} from '$lib/scripts/database';
+	import DeleteConfirmationDialog from '../common/DeleteConfirmationDialog.svelte';
 	import SettingSection from './SettingSection.svelte';
 
 	let busy = $state(false);
 	let error = $state('');
+	let removalDialog = $state<HTMLDialogElement>();
+	let removal = $state.raw<SyncProblem>();
+	let removalAvailable = $derived(
+		$syncProblems.some(
+			(problem) => problem.kind === removal?.kind && problem.id === removal.id && !problem.deleted,
+		),
+	);
 	const formatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-	let message = $derived(error || $storageProblem || $syncStatus.error || '');
+	let message = $derived(error || $storageProblem || ($syncStatus.state === 'error' ? $syncStatus.error : '') || '');
 	let syncing = $derived(busy || $syncStatus.state === 'connecting');
 	let offline = $derived($syncStatus.state === 'offline');
 	let pending = $derived($pendingRecords.length);
@@ -25,7 +35,9 @@
 		: CircleCheck,
 	);
 	let status = $derived(
-		syncing ? 'Syncing library…'
+		syncing ?
+			$needsInitialLibrarySync ? 'Downloading library…'
+			:	'Syncing library…'
 		: message ? 'Sync paused'
 		: offline ? 'Offline'
 		: pending ? `${pending} ${pending === 1 ? 'change' : 'changes'} waiting to sync`
@@ -42,6 +54,11 @@
 		} finally {
 			busy = false;
 		}
+	}
+
+	function requestRemoval(problem: SyncProblem) {
+		removal = problem;
+		removalDialog?.showModal();
 	}
 </script>
 
@@ -91,10 +108,8 @@
 						>
 					{:else}
 						<a class="more-inline-action" href={problem.href}>Open record</a>
-						<button
-							class="more-inline-action"
-							disabled={busy}
-							onclick={() => perform(() => resolveSyncProblem(problem, false))}>Remove record</button
+						<button class="more-inline-action" disabled={busy} onclick={() => requestRemoval(problem)}
+							>Remove record</button
 						>
 					{/if}
 				</li>
@@ -113,3 +128,16 @@
 		{/if}
 	{/if}
 </SettingSection>
+
+<DeleteConfirmationDialog
+	bind:dialog={removalDialog}
+	title="Remove library record?"
+	description={removal ?
+		`“${removal.label}” will be removed from your library on this device. The removal will sync to your other devices when possible.`
+	:	''}
+	confirmLabel="Remove record"
+	disabledReason={removalAvailable ? undefined : 'This record no longer needs sync recovery.'}
+	onconfirm={async () => {
+		if (removal && removalAvailable) await resolveSyncProblem(removal, false);
+	}}
+/>

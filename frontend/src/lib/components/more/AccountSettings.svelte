@@ -8,44 +8,54 @@
 	import { accountApi } from '$lib/scripts/api';
 	import { logout } from '$lib/scripts/auth';
 	import { pendingRecords, storageProblem, syncStatus } from '$lib/scripts/database';
+	import { libraryDataHref } from '$lib/scripts/library-navigation';
 
 	let accountEmail = $state('');
-	let loadError = $state('');
+	let loadFailed = $state(false);
+	let loadingAccount = $state(false);
 	let actionDialog = $state<AccountActionDialog>();
 	let logoutError = $state('');
 	let loggingOut = $state(false);
-	let actionsDisabled = $derived(
-		!accountEmail ||
-			online.current !== true ||
-			!navigator.locks ||
-			Boolean($storageProblem) ||
-			$syncStatus.state === 'connecting' ||
-			$pendingRecords.length > 0,
+	const accountRequest = new AbortController();
+	const accountMessages = {
+		offline: 'Connect to the internet to manage your account.',
+		browser: 'Open Better Music in a browser that supports Web Locks to manage your account.',
+		storage: 'Use Try again in the local storage notice above to manage your account.',
+		pending: 'Sync your saved changes before managing your account.',
+		syncing: 'Account actions are available after the library finishes syncing.',
+		error: 'Could not load your account details.',
+		loading: 'Loading account details…',
+	};
+	let accountBlocker: keyof typeof accountMessages | null = $derived(
+		online.current !== true ? 'offline'
+		: !navigator.locks ? 'browser'
+		: $storageProblem ? 'storage'
+		: $pendingRecords.length ? 'pending'
+		: $syncStatus.state === 'connecting' ? 'syncing'
+		: loadFailed ? 'error'
+		: !accountEmail ? 'loading'
+		: null,
 	);
+	let actionsDisabled = $derived(accountBlocker !== null);
 	let logoutDisabled = $derived(actionsDisabled || loggingOut);
 
+	async function loadAccount() {
+		if (accountEmail || loadingAccount || online.current !== true) return;
+
+		loadingAccount = true;
+		loadFailed = false;
+		try {
+			const { email } = await accountApi.get({ signal: accountRequest.signal });
+			accountEmail = email;
+		} catch {
+			if (!accountRequest.signal.aborted) loadFailed = true;
+		} finally {
+			loadingAccount = false;
+		}
+	}
+
 	onMount(() => {
-		let mounted = true;
-		let loadingAccount = false;
 		let lastSync: number | null = null;
-
-		const loadAccount = async () => {
-			if (accountEmail || loadingAccount || online.current !== true) return;
-
-			loadingAccount = true;
-			try {
-				const { email } = await accountApi.get();
-				if (mounted) {
-					accountEmail = email;
-					loadError = '';
-				}
-			} catch {
-				if (mounted) loadError = 'Could not load your account details.';
-			} finally {
-				loadingAccount = false;
-			}
-		};
-
 		void loadAccount();
 
 		const unsubscribe = syncStatus.subscribe(({ lastSyncedAt }) => {
@@ -56,7 +66,7 @@
 		});
 
 		return () => {
-			mounted = false;
+			accountRequest.abort();
 			unsubscribe();
 		};
 	});
@@ -77,12 +87,24 @@
 	}
 </script>
 
+<svelte:window ononline={loadAccount} />
+
 <SettingSection label="Personal details">
 	<div>
+		{#if accountBlocker}
+			<div class="mb-3 flex flex-wrap items-center gap-x-3 rounded-lg bg-(--bm-secondary)/55 px-3 text-sm">
+				<p class="py-2.5 text-(--bm-text-muted)" role="status">{accountMessages[accountBlocker]}</p>
+				{#if accountBlocker === 'error'}
+					<button type="button" class="more-inline-action" onclick={loadAccount}>Retry account lookup</button>
+				{:else if accountBlocker === 'pending' || accountBlocker === 'syncing'}
+					<a href={libraryDataHref} class="more-inline-action">Library data</a>
+				{/if}
+			</div>
+		{/if}
 		<div class="grid gap-1.5 lg:gap-2">
 			<AccountSettingRow
 				title="Email address"
-				description={loadError || accountEmail || 'Loading...'}
+				description={accountEmail}
 				actionLabel="Change"
 				icon={Mail}
 				disabled={actionsDisabled}
