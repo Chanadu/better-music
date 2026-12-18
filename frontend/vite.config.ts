@@ -51,6 +51,8 @@ export default defineConfig({
 				// The static adapter writes the fallback after Workbox scans the client output.
 				additionalManifestEntries: [{ url: '/200.html', revision: Date.now().toString() }],
 				navigateFallback: '/200.html',
+				// Shuffler shares this origin and handles its own pages and OAuth redirects.
+				navigateFallbackDenylist: [/^\/spotify-shuffle(?:[/?]|$)/],
 				runtimeCaching: [
 					{
 						urlPattern: /^https:\/\/i\.scdn\.co\/image\//,
